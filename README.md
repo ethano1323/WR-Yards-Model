@@ -73,6 +73,28 @@ scripts/fit_split_reliability.py    (one-time fit; the workflow doesn't run it)
 .github/workflows/update-data.yml
 ```
 
+## Small samples & last season
+
+- **Small samples lean on last season.** Season YPG = (games × this season + k × last season) ÷ (games + k). Target share works the same way.
+  - k is fitted on 2018–25 WR/TE games and refit every run: YPG 5.0 games (2.5 if he changed teams), target share 2.0 (1.5).
+  - This cut next-game error by about 12% vs. this season alone.
+- **Week 1, or a player who hasn't played yet:** last season only. Players on a current roster with no games this season are added from last season.
+- **Last-4 weight:** scales down when he has fewer than 4 games.
+- **aDOT:** blended with last season, which counts as 20 targets.
+- **Returning teammates:** when a meaningful teammate (10%+ target share) who missed recent games plays again, the player's projected share is trimmed. It's the reverse of redistributing an out player's targets.
+
+## Adding / hiding players
+
+- **Add a player** (Slate tab): type any WR/TE. Added players always show, regardless of the yards filter, missing lines or injury status. An injured player you add is marked as playing this week.
+- **"He's playing" button** (Single player view): appears when the data lists a player as IR/Out/Doubtful. Click it once he's activated. It lasts for the week.
+- **Hide** button on each slate row: removes him until you click ↺ in "Hidden players".
+
+## Cross-device sync
+
+- **What syncs:** FTN entries, game context, added/hidden players, settings and the log. They're stored in a secret gist on your own GitHub account.
+- **Setup:** paste the same fine-grained token (only "Gists: Read and write") on each device.
+- **Merging:** changes upload about 3 seconds after you make them, and download when you open or return to the page. FTN entries and the log merge item by item, so edits on two devices don't erase each other.
+
 ## Injury handling
 
 - **Statuses treated as out:** **IR** (all reserve lists: IR, PUP, NFI, suspended), **Released**, **Out** and **Doubtful**.
@@ -129,6 +151,8 @@ scripts/fit_split_reliability.py    (one-time fit; the workflow doesn't run it)
 | Fails at **Commit updated data** (403) | Go to **Settings → Actions → General → Workflow permissions → Read and write permissions**. |
 | "No data file found: manual mode" | Run the workflow, then hard-refresh. |
 | Slate shows 0 players | Untick "Only players with a line" (props may not be posted yet) or lower "Min season YPG". |
+| A player is missing | His team may have already played this week (the slate only lists upcoming games), or he's filtered out. Use "Add a player" on the Slate tab. |
+| Sync says 401 / 403 / 404 | The token is wrong, expired, or lacks **Gists: Read and write**. Make a new one and reconnect. |
 | Props stopped late in the month | The credit reserve was reached. Use "My own line" until credits reset on the 1st. |
 
 Data: nflverse (CC-BY 4.0; FTN charting data via nflverse, CC-BY-SA 4.0), The Odds API, Open-Meteo (CC-BY 4.0).

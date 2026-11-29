@@ -70,7 +70,9 @@
   .stats{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0;font-size:.86rem}
   .stats b{font-variant-numeric:tabular-nums}
   .badge{display:inline-block;font-size:.68rem;font-weight:700;padding:1px 6px;border-radius:9px;margin-left:4px}
-  .b-Out,.b-Doubtful,.b-IR,.b-Released{background:var(--bad);color:#fff} .b-Questionable{background:var(--warn);color:#fff}
+  .b-Out,.b-Doubtful,.b-IR,.b-Released{background:var(--bad);color:#fff} .b-Active{background:var(--good);color:#fff}
+  .pchip{display:inline-flex;align-items:center;gap:4px;margin:0 6px 4px 0;padding:2px 6px;border:1px solid var(--border);border-radius:10px;font-size:.78rem}
+  .pchip button{padding:0 5px;font-size:.72rem} .b-Questionable{background:var(--warn);color:#fff}
   .info{font-size:.82rem;color:var(--muted);margin-top:8px}
   .formula{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.74rem;color:var(--muted);
        background:var(--bg);padding:8px;border-radius:6px;margin-top:10px;white-space:pre-wrap}
@@ -112,6 +114,17 @@
 </div>
 
 <div class="shared">
+  <details class="card" id="syncCard" style="margin-bottom:12px">
+    <summary>Sync across devices (iPhone, laptop…) <span id="syncBadge" class="warn">· off</span></summary>
+    <div id="syncStatus" class="info" style="margin-top:0"></div>
+    <div class="inline" id="syncConnect" style="margin-top:8px">
+      <div style="min-width:320px"><label for="syncToken">GitHub token (Gists access only)</label><input id="syncToken" type="password" placeholder="github_pat_…" autocomplete="off"></div>
+      <div><button type="button" class="primary" id="syncConnectBtn">Connect this device</button></div>
+    </div>
+    <div class="row-actions hidden" id="syncActions"><button type="button" id="syncNowBtn">Sync now</button><button type="button" id="syncOffBtn">Disconnect this device</button></div>
+    <span class="hint" style="margin-top:8px"><b>How it works:</b> your FTN entries, game-context edits, added/hidden players, settings and log are copied to a <b>secret gist</b> on your GitHub account and loaded on every device where you paste the same token.
+      The token is stored only in this browser and can only touch your gists, not your repos. A secret gist isn't listed or searchable, but anyone with its exact link could open it, so don't share that link. You can revoke the token on GitHub at any time.</span>
+  </details>
   <details class="card" id="settingsCard">
     <summary>Settings (apply to both views)</summary>
     <div class="grid settings" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
@@ -200,10 +213,15 @@
       <div><label for="l4ypg">Last-4 rec. yards / game<span class="auto">auto</span></label><input id="l4ypg" type="number" step="0.1" min="0"></div>
       <div><label for="seasonTS">Season target share %<span class="auto">auto</span></label><input id="seasonTS" type="number" step="0.1" min="0" max="100"></div>
       <div><label for="l4TS">Last-4 target share %<span class="auto">auto</span></label><input id="l4TS" type="number" step="0.1" min="0" max="100"></div>
+      <div><label for="gp">Games played this season<span class="auto">auto</span></label><input id="gp" type="number" step="1" min="0"></div>
+      <div><label for="prevYpg">Last season rec. yards / game<span class="auto">auto</span></label><input id="prevYpg" type="number" step="0.1" min="0"></div>
+      <div><label for="prevTS">Last season target share %<span class="auto">auto</span></label><input id="prevTS" type="number" step="0.1" min="0" max="100"></div>
+      <div><label><input id="moved" type="checkbox">Changed teams since last season</label>
+        <span class="hint">Last season counts for less when he changed teams.</span></div>
       <div><label for="adot">aDOT (air yards / target)<span class="auto">auto</span></label><input id="adot" type="number" step="0.1" min="0">
         <span class="hint">Sets the outcome spread used for P(Over): deep threats are more volatile.</span></div>
     </div>
-    <span class="hint" style="margin-top:6px">How much weight recent games get is set in Settings (top of page).</span>
+    <span class="hint" style="margin-top:6px">Small samples lean on last season automatically: last season's yards/game counts as about 5 games of this season (2.5 if he changed teams), and target share as about 2 games (1.5). With 0 games this season the projection uses last season alone. How much weight recent games get is set in Settings.</span>
     <div id="mateBox" class="hidden" style="margin-top:12px">
       <label>Teammates: check anyone who is OUT. Their targets are redistributed proportionally.</label>
       <span class="hint" style="margin-bottom:6px">Players on IR or listed Out/Doubtful are pre-checked. Only the part of an out player's share that isn't already in teammates' stats gets redistributed (e.g., if he has missed the last 4 games, teammates' recent numbers already include most of the boost).</span>
@@ -315,6 +333,13 @@ Mean         = blend of the two · Fair line = Mean × historical median ratio</
       <div><label for="slMinYpg">Min season YPG</label><input id="slMinYpg" type="number" value="25" step="5" min="0"></div>
       <div><label><input id="slLineOnly" type="checkbox" checked>Only players with a line</label></div>
       <div><label><input id="slShowInj" type="checkbox">Also show IR / Out / Doubtful players</label></div>
+    </div>
+    <div class="inline" style="margin-top:12px;align-items:flex-start">
+      <div style="min-width:300px"><label for="slAdd">Add a player to the slate</label>
+        <input id="slAdd" list="slAddList" placeholder="Type any WR/TE name…" autocomplete="off"><datalist id="slAddList"></datalist>
+        <span class="hint">Added players always show, even if they're under the yards filter, have no line yet, or were just activated from IR (an injured player you add is marked as playing this week).</span></div>
+      <div style="min-width:220px"><label>Added players</label><div id="slIncList" class="sub">none</div></div>
+      <div style="min-width:220px"><label>Hidden players</label><div id="slExcList" class="sub">none · use the Hide button on any row</div></div>
       <div><label for="slSearch">Search</label><input id="slSearch" type="text" placeholder="name or team"></div>
       <div><label>Coverage view</label><div class="sub" id="slMode"></div></div>
     </div>
@@ -373,7 +398,7 @@ Mean         = blend of the two · Fair line = Mean × historical median ratio</
 (function(){
 'use strict';
 // Fallback fits used only if data/data.json can't be loaded.
-const FALLBACK_FITS = {"dist":[{"lo":0,"hi":45,"label":"<45","adLo":null,"adHi":null,"adLabel":"all types","n":6264,"q":[-0.2811,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0754,0.1239,0.1449,0.1677,0.1841,0.2003,0.2215,0.2393,0.2575,0.2756,0.2928,0.3111,0.3286,0.3491,0.3628,0.3784,0.3952,0.4094,0.4286,0.446,0.4622,0.4831,0.4988,0.5197,0.5378,0.5558,0.5712,0.5922,0.6131,0.6302,0.6512,0.6654,0.6852,0.7048,0.7232,0.7445,0.764,0.7817,0.8025,0.8289,0.8484,0.8652,0.8878,0.913,0.9363,0.9562,0.9735,0.9941,1.0179,1.0445,1.0706,1.093,1.1206,1.1499,1.1811,1.2066,1.2346,1.2609,1.2884,1.3224,1.3503,1.3859,1.4264,1.4514,1.4873,1.5259,1.5652,1.6078,1.6446,1.6798,1.7278,1.7661,1.8194,1.8859,1.9432,1.9952,2.0441,2.1061,2.1725,2.2547,2.3324,2.409,2.5255,2.6457,2.781,3.0108,3.3463,3.8124,7.0919]},{"lo":0,"hi":45,"label":"<45","adLo":-99,"adHi":8,"adLabel":"short (aDOT <8)","n":2377,"q":[-0.1512,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0531,0.1048,0.1339,0.1533,0.173,0.1884,0.2045,0.2261,0.2414,0.2575,0.2715,0.2856,0.3032,0.3182,0.3373,0.3551,0.374,0.3948,0.4097,0.427,0.4399,0.4673,0.4835,0.4969,0.5203,0.5352,0.5536,0.5697,0.5909,0.6135,0.6352,0.6516,0.6629,0.6847,0.7046,0.7211,0.7402,0.7648,0.7797,0.801,0.8187,0.8338,0.8473,0.8689,0.8909,0.9182,0.9394,0.9574,0.9763,0.9916,1.0186,1.0374,1.0623,1.0885,1.1154,1.1476,1.1755,1.1977,1.2193,1.2418,1.264,1.2918,1.3288,1.3516,1.3931,1.4241,1.4408,1.4684,1.4996,1.5387,1.5719,1.609,1.6381,1.6919,1.7248,1.7552,1.8188,1.8837,1.9354,1.9937,2.0387,2.0965,2.1634,2.243,2.336,2.3955,2.5208,2.6436,2.798,3.1526,3.5903,6.0281]},{"lo":0,"hi":45,"label":"<45","adLo":8,"adHi":12,"adLabel":"mid (aDOT 8-12)","n":2333,"q":[-0.2743,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0658,0.121,0.1491,0.1684,0.1796,0.1975,0.2128,0.2325,0.2504,0.2706,0.288,0.3081,0.3234,0.3429,0.3566,0.3677,0.3831,0.3977,0.4204,0.4426,0.4587,0.4772,0.4928,0.5144,0.5354,0.5514,0.5658,0.5875,0.6024,0.6163,0.6411,0.6546,0.6692,0.6858,0.7072,0.7263,0.7405,0.763,0.7813,0.8106,0.8351,0.8527,0.8728,0.8989,0.924,0.9382,0.9615,0.9816,1.009,1.035,1.0533,1.082,1.1049,1.1387,1.1753,1.2032,1.2223,1.2472,1.2704,1.309,1.3312,1.3673,1.4073,1.4507,1.4909,1.5319,1.5787,1.6093,1.639,1.6973,1.7236,1.7655,1.8506,1.8959,1.9471,2.0018,2.067,2.125,2.1997,2.2551,2.3228,2.4262,2.5569,2.6653,2.8241,3.1064,3.3886,3.8668,6.9206]},{"lo":0,"hi":45,"label":"<45","adLo":12,"adHi":99,"adLabel":"deep (aDOT 12+)","n":1426,"q":[-0.1812,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0397,0.0924,0.1398,0.1564,0.1892,0.2089,0.2414,0.2545,0.2753,0.3019,0.3162,0.3387,0.3543,0.3693,0.3892,0.4035,0.4174,0.4339,0.4502,0.4636,0.4738,0.4923,0.5058,0.5249,0.5427,0.565,0.5878,0.6088,0.6292,0.6522,0.6707,0.6944,0.715,0.7415,0.7597,0.7746,0.801,0.8179,0.8598,0.8804,0.8962,0.9217,0.9415,0.9647,0.9829,1.0024,1.032,1.0566,1.0934,1.1122,1.1334,1.1585,1.1852,1.2194,1.2443,1.2814,1.333,1.3673,1.3995,1.4354,1.4834,1.5142,1.5559,1.5994,1.63,1.6889,1.722,1.7564,1.8249,1.8813,1.9444,2.0105,2.0405,2.11,2.1726,2.28,2.3678,2.4232,2.5661,2.657,2.7602,2.949,3.1392,3.5305,3.9983,5.5582]},{"lo":45,"hi":70,"label":"45-70","adLo":null,"adHi":null,"adLabel":"all types","n":3543,"q":[-0.0621,0.0,0.0,0.0,0.0,0.0739,0.11,0.1344,0.1608,0.1838,0.2072,0.2332,0.2531,0.2771,0.2952,0.3164,0.3351,0.3504,0.3705,0.3851,0.4045,0.4242,0.4374,0.451,0.4696,0.4893,0.5058,0.5174,0.5347,0.5511,0.5664,0.5827,0.5999,0.6138,0.6289,0.6436,0.6571,0.672,0.6928,0.7113,0.725,0.7401,0.754,0.7689,0.784,0.8013,0.8173,0.833,0.8491,0.8679,0.883,0.8977,0.9113,0.9298,0.9481,0.9653,0.9815,1.0002,1.0181,1.0369,1.0558,1.0732,1.1009,1.1189,1.1425,1.1598,1.1767,1.2016,1.2226,1.2444,1.2627,1.2889,1.3105,1.3398,1.3663,1.3886,1.4181,1.4465,1.4786,1.5038,1.5398,1.5797,1.6059,1.6438,1.6796,1.716,1.7664,1.8051,1.841,1.8957,1.9476,2.0075,2.0674,2.1495,2.2244,2.2891,2.3915,2.4999,2.7675,3.0424,4.9864]},{"lo":45,"hi":70,"label":"45-70","adLo":-99,"adHi":8,"adLabel":"short (aDOT <8)","n":827,"q":[-0.0608,0.0,0.0486,0.0972,0.1136,0.1513,0.1792,0.1991,0.2322,0.2572,0.2785,0.2927,0.3048,0.3183,0.3411,0.3532,0.3669,0.3821,0.4052,0.4217,0.429,0.4442,0.4676,0.4871,0.4952,0.4993,0.5192,0.5341,0.551,0.561,0.5701,0.5908,0.6016,0.6115,0.6263,0.6397,0.6565,0.6848,0.6928,0.7096,0.7227,0.7384,0.753,0.7666,0.7753,0.7958,0.8127,0.8299,0.8524,0.863,0.8745,0.8872,0.9055,0.9157,0.9308,0.9417,0.9668,0.9825,1.0029,1.0344,1.0526,1.0633,1.0852,1.1019,1.119,1.1379,1.1502,1.1652,1.1986,1.2141,1.2306,1.2543,1.2741,1.2914,1.3158,1.3466,1.3735,1.4251,1.4491,1.4808,1.5064,1.5555,1.6018,1.644,1.6708,1.7218,1.7708,1.8129,1.8457,1.8917,1.9318,1.9954,2.059,2.1077,2.209,2.2688,2.3204,2.3948,2.6125,2.9327,4.1737]},{"lo":45,"hi":70,"label":"45-70","adLo":8,"adHi":12,"adLabel":"mid (aDOT 8-12)","n":1612,"q":[-0.0552,0.0,0.0,0.0,0.0361,0.0906,0.1244,0.1439,0.1648,0.1886,0.2078,0.2302,0.2521,0.2815,0.3115,0.3367,0.3517,0.3682,0.3885,0.4015,0.4188,0.4343,0.4487,0.4699,0.485,0.5023,0.5135,0.528,0.5431,0.5588,0.5765,0.5953,0.6119,0.6302,0.6411,0.6536,0.6718,0.6911,0.7039,0.7191,0.7324,0.7471,0.7583,0.7765,0.7929,0.8113,0.823,0.8323,0.849,0.8624,0.8762,0.8891,0.9101,0.9312,0.9444,0.961,0.9774,0.9906,1.0129,1.0286,1.043,1.059,1.0906,1.1157,1.1386,1.1619,1.1958,1.2139,1.2361,1.2563,1.2743,1.3003,1.3315,1.353,1.3756,1.4028,1.4214,1.4546,1.4768,1.5094,1.5416,1.5716,1.6087,1.6388,1.6683,1.7106,1.7516,1.7833,1.8183,1.8782,1.9504,1.9986,2.0476,2.1427,2.1952,2.2527,2.371,2.4497,2.7277,3.0267,3.7469]},{"lo":45,"hi":70,"label":"45-70","adLo":12,"adHi":99,"adLabel":"deep (aDOT 12+)","n":1103,"q":[-0.0325,0.0,0.0,0.0,0.0,0.0,0.0,0.0692,0.0913,0.1258,0.1498,0.1858,0.2052,0.2312,0.2564,0.2737,0.2892,0.3028,0.3257,0.3324,0.3524,0.3617,0.3861,0.4068,0.4313,0.45,0.4623,0.4762,0.4929,0.5156,0.54,0.559,0.5792,0.6011,0.6075,0.6265,0.6461,0.6572,0.67,0.6859,0.7,0.7233,0.7455,0.7621,0.7767,0.7912,0.8068,0.8277,0.8445,0.8598,0.8877,0.906,0.9261,0.9431,0.9602,0.9786,1.0047,1.0215,1.0425,1.0559,1.0766,1.0975,1.1166,1.1463,1.16,1.1834,1.194,1.2131,1.2324,1.2507,1.2652,1.284,1.3125,1.345,1.3712,1.403,1.4239,1.4576,1.4863,1.511,1.5437,1.5995,1.638,1.6566,1.687,1.7177,1.7751,1.8301,1.8676,1.9126,1.9755,2.0502,2.0964,2.1665,2.2829,2.363,2.4846,2.6629,2.8989,3.1899,5.1613]},{"lo":70,"hi":999,"label":"70+","adLo":null,"adHi":null,"adLabel":"all types","n":1681,"q":[-0.0627,0.0,0.0536,0.1148,0.1512,0.1736,0.2125,0.2484,0.2672,0.2949,0.3137,0.3312,0.3443,0.3652,0.3874,0.402,0.4133,0.4359,0.4515,0.4704,0.4849,0.5017,0.5155,0.5276,0.545,0.561,0.572,0.5889,0.6008,0.616,0.6331,0.6493,0.6621,0.6813,0.6929,0.7109,0.7196,0.7351,0.7535,0.7656,0.7812,0.7947,0.8094,0.8234,0.8351,0.8492,0.8675,0.8824,0.8939,0.9065,0.9263,0.9404,0.9537,0.9636,0.9792,0.9954,1.0072,1.0225,1.0342,1.0469,1.0609,1.0786,1.0982,1.1157,1.1318,1.1445,1.1669,1.1806,1.203,1.2219,1.2485,1.265,1.2865,1.3111,1.3378,1.3595,1.3761,1.4024,1.4188,1.4331,1.4495,1.4781,1.4912,1.5223,1.5511,1.5846,1.6215,1.6675,1.6998,1.7265,1.7688,1.825,1.8722,1.953,2.0365,2.1302,2.1974,2.2986,2.4384,2.7089,4.3106]},{"lo":70,"hi":999,"label":"70+","adLo":8,"adHi":12,"adLabel":"mid (aDOT 8-12)","n":936,"q":[-0.0302,0.0,0.0866,0.1246,0.1541,0.1828,0.2243,0.258,0.2761,0.3081,0.3216,0.3418,0.3628,0.3786,0.4014,0.4094,0.4368,0.4521,0.4649,0.4823,0.4926,0.5117,0.5233,0.5442,0.564,0.5768,0.5935,0.6097,0.6248,0.6423,0.6531,0.6684,0.682,0.6967,0.7146,0.7194,0.7353,0.7559,0.774,0.7899,0.8065,0.8159,0.8265,0.8371,0.8532,0.8759,0.8915,0.8996,0.9157,0.9316,0.9445,0.9591,0.9695,0.9805,0.9942,1.0063,1.0217,1.0298,1.0439,1.0523,1.0655,1.0796,1.0933,1.1113,1.1219,1.1345,1.1462,1.1675,1.1941,1.2201,1.2377,1.2592,1.2742,1.2926,1.3347,1.351,1.3613,1.3761,1.4056,1.4193,1.4303,1.449,1.4842,1.4927,1.5471,1.5842,1.6162,1.6541,1.6839,1.727,1.7678,1.8007,1.8474,1.9368,1.9711,2.1285,2.192,2.2827,2.3992,2.5911,3.7919]},{"lo":70,"hi":999,"label":"70+","adLo":12,"adHi":99,"adLabel":"deep (aDOT 12+)","n":510,"q":[-0.063,0.0,0.0354,0.0864,0.1313,0.1629,0.1938,0.2332,0.2666,0.2824,0.301,0.3101,0.3286,0.3375,0.3552,0.3764,0.3958,0.405,0.4164,0.4357,0.4462,0.4718,0.4991,0.5135,0.5224,0.5372,0.5481,0.5595,0.5679,0.5891,0.5996,0.6098,0.6259,0.6388,0.6471,0.6845,0.6962,0.7145,0.7254,0.7392,0.753,0.7701,0.7787,0.7878,0.805,0.8157,0.835,0.8437,0.8581,0.8714,0.8853,0.8934,0.9024,0.9246,0.9382,0.9538,0.9667,0.9857,1.0049,1.0159,1.0359,1.0478,1.0602,1.0936,1.1089,1.1396,1.1741,1.1834,1.2103,1.222,1.2505,1.2694,1.291,1.3053,1.3435,1.3797,1.4024,1.4194,1.4399,1.4527,1.4744,1.4939,1.5114,1.5444,1.5653,1.5795,1.6408,1.6972,1.7141,1.735,1.8216,1.9222,1.9596,2.051,2.133,2.1878,2.246,2.3586,2.5642,2.9297,4.332]}],"passAtt":[{"minG":0,"maxG":5,"b0":13.824,"bAvg":0.2936,"bSpread":0.0028,"bTotal":0.225,"r2":0.057,"sd":8.16,"n":768},{"minG":6,"maxG":9,"b0":9.704,"bAvg":0.4739,"bSpread":0.0631,"bTotal":0.1688,"r2":0.08,"sd":7.94,"n":1024},{"minG":10,"maxG":98,"b0":-1.071,"bAvg":0.6283,"bSpread":-0.0144,"bTotal":0.2961,"r2":0.13,"sd":7.61,"n":1694}],"wind":{"indoor":{"factor":1.023,"n":1280},"buckets":[{"lo":0,"hi":10,"label":"0-9 mph","factor":1.003,"n":1742},{"lo":10,"hi":15,"label":"10-14 mph","factor":0.971,"n":598},{"lo":15,"hi":20,"label":"15-19 mph","factor":0.941,"n":244},{"lo":20,"hi":99,"label":"20+ mph","factor":0.926,"n":62}]},"qbPrior":6.36,"defWeight":[{"minG":0,"maxG":5,"w":0.065,"n":768},{"minG":6,"maxG":9,"w":0.195,"n":1024},{"minG":10,"maxG":98,"w":0.274,"n":1692}],"dbInj":{"cb":1.012,"s":1.0034,"n":4252,"gamesMissingCB":1062,"gamesMissingS":622},"seasons":"2018-2025","splitShrink":{"man":{"r_half":0.135,"routes_per_half":94.7,"k":608,"players":244},"zone":{"r_half":0.151,"routes_per_half":137.3,"k":773,"players":244},"single":{"r_half":0.059,"routes_per_half":128.3,"k":2044,"players":233},"two":{"r_half":0.036,"routes_per_half":94.9,"k":2552,"players":233},"COVER_0":{"r_half":-0.203,"routes_per_half":11.8,"k":null,"players":90},"COVER_1":{"r_half":0.105,"routes_per_half":71.4,"k":609,"players":244},"COVER_2":{"r_half":0.066,"routes_per_half":45.3,"k":645,"players":244},"2_MAN":{"r_half":-0.02,"routes_per_half":17.5,"k":null,"players":193},"COVER_3":{"r_half":-0.035,"routes_per_half":46.4,"k":null,"players":244},"COVER_4":{"r_half":0.046,"routes_per_half":23.3,"k":489,"players":231},"COVER_6":{"r_half":-0.066,"routes_per_half":13.2,"k":null,"players":152},"shares":{"simple":[0.407,0.593],"shell":[0.576,0.424],"detailed":[0.036,0.307,0.196,0.064,0.204,0.096,0.047,0.051]},"teamRates":{"simple":{"mean":0.402,"sd":0.111},"shell":{"mean":0.582,"sd":0.07},"corr":0.54,"teamSeasons":96},"recommended_k":690,"seasons":"2023-2025"}};
+const FALLBACK_FITS = {"dist":[{"lo":0,"hi":45,"label":"<45","adLo":null,"adHi":null,"adLabel":"all types","n":6264,"q":[-0.2811,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0754,0.1239,0.1449,0.1677,0.1841,0.2003,0.2215,0.2393,0.2575,0.2756,0.2928,0.3111,0.3286,0.3491,0.3628,0.3784,0.3952,0.4094,0.4286,0.446,0.4622,0.4831,0.4988,0.5197,0.5378,0.5558,0.5712,0.5922,0.6131,0.6302,0.6512,0.6654,0.6852,0.7048,0.7232,0.7445,0.764,0.7817,0.8025,0.8289,0.8484,0.8652,0.8878,0.913,0.9363,0.9562,0.9735,0.9941,1.0179,1.0445,1.0706,1.093,1.1206,1.1499,1.1811,1.2066,1.2346,1.2609,1.2884,1.3224,1.3503,1.3859,1.4264,1.4514,1.4873,1.5259,1.5652,1.6078,1.6446,1.6798,1.7278,1.7661,1.8194,1.8859,1.9432,1.9952,2.0441,2.1061,2.1725,2.2547,2.3324,2.409,2.5255,2.6457,2.781,3.0108,3.3463,3.8124,7.0919]},{"lo":0,"hi":45,"label":"<45","adLo":-99,"adHi":8,"adLabel":"short (aDOT <8)","n":2377,"q":[-0.1512,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0531,0.1048,0.1339,0.1533,0.173,0.1884,0.2045,0.2261,0.2414,0.2575,0.2715,0.2856,0.3032,0.3182,0.3373,0.3551,0.374,0.3948,0.4097,0.427,0.4399,0.4673,0.4835,0.4969,0.5203,0.5352,0.5536,0.5697,0.5909,0.6135,0.6352,0.6516,0.6629,0.6847,0.7046,0.7211,0.7402,0.7648,0.7797,0.801,0.8187,0.8338,0.8473,0.8689,0.8909,0.9182,0.9394,0.9574,0.9763,0.9916,1.0186,1.0374,1.0623,1.0885,1.1154,1.1476,1.1755,1.1977,1.2193,1.2418,1.264,1.2918,1.3288,1.3516,1.3931,1.4241,1.4408,1.4684,1.4996,1.5387,1.5719,1.609,1.6381,1.6919,1.7248,1.7552,1.8188,1.8837,1.9354,1.9937,2.0387,2.0965,2.1634,2.243,2.336,2.3955,2.5208,2.6436,2.798,3.1526,3.5903,6.0281]},{"lo":0,"hi":45,"label":"<45","adLo":8,"adHi":12,"adLabel":"mid (aDOT 8-12)","n":2333,"q":[-0.2743,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0658,0.121,0.1491,0.1684,0.1796,0.1975,0.2128,0.2325,0.2504,0.2706,0.288,0.3081,0.3234,0.3429,0.3566,0.3677,0.3831,0.3977,0.4204,0.4426,0.4587,0.4772,0.4928,0.5144,0.5354,0.5514,0.5658,0.5875,0.6024,0.6163,0.6411,0.6546,0.6692,0.6858,0.7072,0.7263,0.7405,0.763,0.7813,0.8106,0.8351,0.8527,0.8728,0.8989,0.924,0.9382,0.9615,0.9816,1.009,1.035,1.0533,1.082,1.1049,1.1387,1.1753,1.2032,1.2223,1.2472,1.2704,1.309,1.3312,1.3673,1.4073,1.4507,1.4909,1.5319,1.5787,1.6093,1.639,1.6973,1.7236,1.7655,1.8506,1.8959,1.9471,2.0018,2.067,2.125,2.1997,2.2551,2.3228,2.4262,2.5569,2.6653,2.8241,3.1064,3.3886,3.8668,6.9206]},{"lo":0,"hi":45,"label":"<45","adLo":12,"adHi":99,"adLabel":"deep (aDOT 12+)","n":1426,"q":[-0.1812,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0397,0.0924,0.1398,0.1564,0.1892,0.2089,0.2414,0.2545,0.2753,0.3019,0.3162,0.3387,0.3543,0.3693,0.3892,0.4035,0.4174,0.4339,0.4502,0.4636,0.4738,0.4923,0.5058,0.5249,0.5427,0.565,0.5878,0.6088,0.6292,0.6522,0.6707,0.6944,0.715,0.7415,0.7597,0.7746,0.801,0.8179,0.8598,0.8804,0.8962,0.9217,0.9415,0.9647,0.9829,1.0024,1.032,1.0566,1.0934,1.1122,1.1334,1.1585,1.1852,1.2194,1.2443,1.2814,1.333,1.3673,1.3995,1.4354,1.4834,1.5142,1.5559,1.5994,1.63,1.6889,1.722,1.7564,1.8249,1.8813,1.9444,2.0105,2.0405,2.11,2.1726,2.28,2.3678,2.4232,2.5661,2.657,2.7602,2.949,3.1392,3.5305,3.9983,5.5582]},{"lo":45,"hi":70,"label":"45-70","adLo":null,"adHi":null,"adLabel":"all types","n":3543,"q":[-0.0621,0.0,0.0,0.0,0.0,0.0739,0.11,0.1344,0.1608,0.1838,0.2072,0.2332,0.2531,0.2771,0.2952,0.3164,0.3351,0.3504,0.3705,0.3851,0.4045,0.4242,0.4374,0.451,0.4696,0.4893,0.5058,0.5174,0.5347,0.5511,0.5664,0.5827,0.5999,0.6138,0.6289,0.6436,0.6571,0.672,0.6928,0.7113,0.725,0.7401,0.754,0.7689,0.784,0.8013,0.8173,0.833,0.8491,0.8679,0.883,0.8977,0.9113,0.9298,0.9481,0.9653,0.9815,1.0002,1.0181,1.0369,1.0558,1.0732,1.1009,1.1189,1.1425,1.1598,1.1767,1.2016,1.2226,1.2444,1.2627,1.2889,1.3105,1.3398,1.3663,1.3886,1.4181,1.4465,1.4786,1.5038,1.5398,1.5797,1.6059,1.6438,1.6796,1.716,1.7664,1.8051,1.841,1.8957,1.9476,2.0075,2.0674,2.1495,2.2244,2.2891,2.3915,2.4999,2.7675,3.0424,4.9864]},{"lo":45,"hi":70,"label":"45-70","adLo":-99,"adHi":8,"adLabel":"short (aDOT <8)","n":827,"q":[-0.0608,0.0,0.0486,0.0972,0.1136,0.1513,0.1792,0.1991,0.2322,0.2572,0.2785,0.2927,0.3048,0.3183,0.3411,0.3532,0.3669,0.3821,0.4052,0.4217,0.429,0.4442,0.4676,0.4871,0.4952,0.4993,0.5192,0.5341,0.551,0.561,0.5701,0.5908,0.6016,0.6115,0.6263,0.6397,0.6565,0.6848,0.6928,0.7096,0.7227,0.7384,0.753,0.7666,0.7753,0.7958,0.8127,0.8299,0.8524,0.863,0.8745,0.8872,0.9055,0.9157,0.9308,0.9417,0.9668,0.9825,1.0029,1.0344,1.0526,1.0633,1.0852,1.1019,1.119,1.1379,1.1502,1.1652,1.1986,1.2141,1.2306,1.2543,1.2741,1.2914,1.3158,1.3466,1.3735,1.4251,1.4491,1.4808,1.5064,1.5555,1.6018,1.644,1.6708,1.7218,1.7708,1.8129,1.8457,1.8917,1.9318,1.9954,2.059,2.1077,2.209,2.2688,2.3204,2.3948,2.6125,2.9327,4.1737]},{"lo":45,"hi":70,"label":"45-70","adLo":8,"adHi":12,"adLabel":"mid (aDOT 8-12)","n":1612,"q":[-0.0552,0.0,0.0,0.0,0.0361,0.0906,0.1244,0.1439,0.1648,0.1886,0.2078,0.2302,0.2521,0.2815,0.3115,0.3367,0.3517,0.3682,0.3885,0.4015,0.4188,0.4343,0.4487,0.4699,0.485,0.5023,0.5135,0.528,0.5431,0.5588,0.5765,0.5953,0.6119,0.6302,0.6411,0.6536,0.6718,0.6911,0.7039,0.7191,0.7324,0.7471,0.7583,0.7765,0.7929,0.8113,0.823,0.8323,0.849,0.8624,0.8762,0.8891,0.9101,0.9312,0.9444,0.961,0.9774,0.9906,1.0129,1.0286,1.043,1.059,1.0906,1.1157,1.1386,1.1619,1.1958,1.2139,1.2361,1.2563,1.2743,1.3003,1.3315,1.353,1.3756,1.4028,1.4214,1.4546,1.4768,1.5094,1.5416,1.5716,1.6087,1.6388,1.6683,1.7106,1.7516,1.7833,1.8183,1.8782,1.9504,1.9986,2.0476,2.1427,2.1952,2.2527,2.371,2.4497,2.7277,3.0267,3.7469]},{"lo":45,"hi":70,"label":"45-70","adLo":12,"adHi":99,"adLabel":"deep (aDOT 12+)","n":1103,"q":[-0.0325,0.0,0.0,0.0,0.0,0.0,0.0,0.0692,0.0913,0.1258,0.1498,0.1858,0.2052,0.2312,0.2564,0.2737,0.2892,0.3028,0.3257,0.3324,0.3524,0.3617,0.3861,0.4068,0.4313,0.45,0.4623,0.4762,0.4929,0.5156,0.54,0.559,0.5792,0.6011,0.6075,0.6265,0.6461,0.6572,0.67,0.6859,0.7,0.7233,0.7455,0.7621,0.7767,0.7912,0.8068,0.8277,0.8445,0.8598,0.8877,0.906,0.9261,0.9431,0.9602,0.9786,1.0047,1.0215,1.0425,1.0559,1.0766,1.0975,1.1166,1.1463,1.16,1.1834,1.194,1.2131,1.2324,1.2507,1.2652,1.284,1.3125,1.345,1.3712,1.403,1.4239,1.4576,1.4863,1.511,1.5437,1.5995,1.638,1.6566,1.687,1.7177,1.7751,1.8301,1.8676,1.9126,1.9755,2.0502,2.0964,2.1665,2.2829,2.363,2.4846,2.6629,2.8989,3.1899,5.1613]},{"lo":70,"hi":999,"label":"70+","adLo":null,"adHi":null,"adLabel":"all types","n":1681,"q":[-0.0627,0.0,0.0536,0.1148,0.1512,0.1736,0.2125,0.2484,0.2672,0.2949,0.3137,0.3312,0.3443,0.3652,0.3874,0.402,0.4133,0.4359,0.4515,0.4704,0.4849,0.5017,0.5155,0.5276,0.545,0.561,0.572,0.5889,0.6008,0.616,0.6331,0.6493,0.6621,0.6813,0.6929,0.7109,0.7196,0.7351,0.7535,0.7656,0.7812,0.7947,0.8094,0.8234,0.8351,0.8492,0.8675,0.8824,0.8939,0.9065,0.9263,0.9404,0.9537,0.9636,0.9792,0.9954,1.0072,1.0225,1.0342,1.0469,1.0609,1.0786,1.0982,1.1157,1.1318,1.1445,1.1669,1.1806,1.203,1.2219,1.2485,1.265,1.2865,1.3111,1.3378,1.3595,1.3761,1.4024,1.4188,1.4331,1.4495,1.4781,1.4912,1.5223,1.5511,1.5846,1.6215,1.6675,1.6998,1.7265,1.7688,1.825,1.8722,1.953,2.0365,2.1302,2.1974,2.2986,2.4384,2.7089,4.3106]},{"lo":70,"hi":999,"label":"70+","adLo":8,"adHi":12,"adLabel":"mid (aDOT 8-12)","n":936,"q":[-0.0302,0.0,0.0866,0.1246,0.1541,0.1828,0.2243,0.258,0.2761,0.3081,0.3216,0.3418,0.3628,0.3786,0.4014,0.4094,0.4368,0.4521,0.4649,0.4823,0.4926,0.5117,0.5233,0.5442,0.564,0.5768,0.5935,0.6097,0.6248,0.6423,0.6531,0.6684,0.682,0.6967,0.7146,0.7194,0.7353,0.7559,0.774,0.7899,0.8065,0.8159,0.8265,0.8371,0.8532,0.8759,0.8915,0.8996,0.9157,0.9316,0.9445,0.9591,0.9695,0.9805,0.9942,1.0063,1.0217,1.0298,1.0439,1.0523,1.0655,1.0796,1.0933,1.1113,1.1219,1.1345,1.1462,1.1675,1.1941,1.2201,1.2377,1.2592,1.2742,1.2926,1.3347,1.351,1.3613,1.3761,1.4056,1.4193,1.4303,1.449,1.4842,1.4927,1.5471,1.5842,1.6162,1.6541,1.6839,1.727,1.7678,1.8007,1.8474,1.9368,1.9711,2.1285,2.192,2.2827,2.3992,2.5911,3.7919]},{"lo":70,"hi":999,"label":"70+","adLo":12,"adHi":99,"adLabel":"deep (aDOT 12+)","n":510,"q":[-0.063,0.0,0.0354,0.0864,0.1313,0.1629,0.1938,0.2332,0.2666,0.2824,0.301,0.3101,0.3286,0.3375,0.3552,0.3764,0.3958,0.405,0.4164,0.4357,0.4462,0.4718,0.4991,0.5135,0.5224,0.5372,0.5481,0.5595,0.5679,0.5891,0.5996,0.6098,0.6259,0.6388,0.6471,0.6845,0.6962,0.7145,0.7254,0.7392,0.753,0.7701,0.7787,0.7878,0.805,0.8157,0.835,0.8437,0.8581,0.8714,0.8853,0.8934,0.9024,0.9246,0.9382,0.9538,0.9667,0.9857,1.0049,1.0159,1.0359,1.0478,1.0602,1.0936,1.1089,1.1396,1.1741,1.1834,1.2103,1.222,1.2505,1.2694,1.291,1.3053,1.3435,1.3797,1.4024,1.4194,1.4399,1.4527,1.4744,1.4939,1.5114,1.5444,1.5653,1.5795,1.6408,1.6972,1.7141,1.735,1.8216,1.9222,1.9596,2.051,2.133,2.1878,2.246,2.3586,2.5642,2.9297,4.332]}],"passAtt":[{"minG":0,"maxG":5,"b0":13.824,"bAvg":0.2936,"bSpread":0.0028,"bTotal":0.225,"r2":0.057,"sd":8.16,"n":768},{"minG":6,"maxG":9,"b0":9.704,"bAvg":0.4739,"bSpread":0.0631,"bTotal":0.1688,"r2":0.08,"sd":7.94,"n":1024},{"minG":10,"maxG":98,"b0":-1.071,"bAvg":0.6283,"bSpread":-0.0144,"bTotal":0.2961,"r2":0.13,"sd":7.61,"n":1694}],"wind":{"indoor":{"factor":1.023,"n":1280},"buckets":[{"lo":0,"hi":10,"label":"0-9 mph","factor":1.003,"n":1742},{"lo":10,"hi":15,"label":"10-14 mph","factor":0.971,"n":598},{"lo":15,"hi":20,"label":"15-19 mph","factor":0.941,"n":244},{"lo":20,"hi":99,"label":"20+ mph","factor":0.926,"n":62}]},"qbPrior":6.36,"defWeight":[{"minG":0,"maxG":5,"w":0.065,"n":768},{"minG":6,"maxG":9,"w":0.195,"n":1024},{"minG":10,"maxG":98,"w":0.274,"n":1692}],"priorK":{"ypg":{"same":5.0,"moved":2.5},"ts":{"same":2.0,"moved":1.5}},"dbInj":{"cb":1.012,"s":1.0034,"n":4252,"gamesMissingCB":1062,"gamesMissingS":622},"seasons":"2018-2025","splitShrink":{"man":{"r_half":0.135,"routes_per_half":94.7,"k":608,"players":244},"zone":{"r_half":0.151,"routes_per_half":137.3,"k":773,"players":244},"single":{"r_half":0.059,"routes_per_half":128.3,"k":2044,"players":233},"two":{"r_half":0.036,"routes_per_half":94.9,"k":2552,"players":233},"COVER_0":{"r_half":-0.203,"routes_per_half":11.8,"k":null,"players":90},"COVER_1":{"r_half":0.105,"routes_per_half":71.4,"k":609,"players":244},"COVER_2":{"r_half":0.066,"routes_per_half":45.3,"k":645,"players":244},"2_MAN":{"r_half":-0.02,"routes_per_half":17.5,"k":null,"players":193},"COVER_3":{"r_half":-0.035,"routes_per_half":46.4,"k":null,"players":244},"COVER_4":{"r_half":0.046,"routes_per_half":23.3,"k":489,"players":231},"COVER_6":{"r_half":-0.066,"routes_per_half":13.2,"k":null,"players":152},"shares":{"simple":[0.407,0.593],"shell":[0.576,0.424],"detailed":[0.036,0.307,0.196,0.064,0.204,0.096,0.047,0.051]},"teamRates":{"simple":{"mean":0.402,"sd":0.111},"shell":{"mean":0.582,"sd":0.07},"corr":0.54,"teamSeasons":96},"recommended_k":690,"seasons":"2023-2025"}};
 
 const COVERAGES = {
   simple:   ['Man', 'Zone'],
@@ -400,11 +425,12 @@ const STADIUMS = {
 };
 const FIELDS = ['player','team','opp','week','yprrAll','routesTotal','teamDb','ypg','l4ypg','seasonTS','l4TS','adot','projTS',
   'attAvg','dbPg','teamG','total','spread','projAtt','oppYPA','lgYPA','oppG','incYA','qbYA','wind','line','overOdds','underOdds',
-  'myBook','seasonW','rw','kMult','wLegacy','edgeThresh','precipPct'];
-const CHECKS = ['indoor','precip'];
+  'myBook','seasonW','rw','kMult','wLegacy','edgeThresh','precipPct','gp','prevYpg','prevTS'];
+const CHECKS = ['indoor','precip','moved'];
 const DEFAULTS = { seasonW:60, rw:50, kMult:1, wLegacy:25, edgeThresh:20, precipPct:5 };
 const K = { inputs:'wrModel.inputs.v3', oldInputs:'wrModel.inputs.v2', log:'wrModel.log.v2', oldLog:'wrModel.log.v1',
-  mem:'wrModel.covmem.v1', book:'wrModel.book', lineMode:'wrModel.lineMode', slate:'wrModel.slate.v1', slTeams:'wrModel.slTeams' };
+  mem:'wrModel.covmem.v1', book:'wrModel.book', lineMode:'wrModel.lineMode', slate:'wrModel.slate.v1', slTeams:'wrModel.slTeams', plist:'wrModel.plist.v1', sync:'wrModel.sync.cfg' };
+const SYNC_KEYS = [K.inputs, K.log, K.mem, K.book, K.lineMode, K.slTeams, K.plist];
 
 const $ = id => document.getElementById(id);
 const num = id => { const v = parseFloat($(id).value); return Number.isFinite(v) ? v : null; };
@@ -415,9 +441,11 @@ const pct = v => (v*100).toFixed(1) + '%';
 const sgn = v => (v >= 0 ? '+' : '');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const normName = s => (s||'').toLowerCase().replace(/[.'’]/g,'').replace(/-/g,' ').replace(/\b(jr|sr|ii|iii|iv|v)\b/g,'').replace(/\s+/g,' ').trim();
+const Sync = { applying:false, busy:false, timer:null, dirty:new Set(), dirtyMem:new Set(), dirtyLog:new Set(), delLog:new Set() };
 const store = {
   get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } },
-  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){}
+    if (!Sync.applying && SYNC_KEYS.includes(k)){ Sync.dirty.add(k); scheduleSync(); } }
 };
 
 let DATA = null, FITS = FALLBACK_FITS, mode = 'both', curId = null;
@@ -474,6 +502,29 @@ const profit = o => o < 0 ? 100*100/(-o) : o;
 const ev = (p, o) => p*profit(o) - (1-p)*100;
 const fmtOdds = o => (o > 0 ? '+' : '') + o;
 function blendTS(ts, l4, ws){ return l4 == null ? ts : ws*ts + (1-ws)*l4; }
+
+// ---------- last season for small samples ----------
+// k = how many games of THIS season last season's number is worth (fitted 2018-25, refit each data run)
+function priorK(kind, moved){
+  const pk = FITS && FITS.priorK, d = { ypg:{ same:5, moved:2.5 }, ts:{ same:2, moved:1.5 } };
+  return ((pk && pk[kind]) || d[kind])[moved ? 'moved' : 'same'];
+}
+function stab(cur, g, prev, k){
+  if (prev == null) return cur;
+  if (cur == null || !(g > 0)) return prev;
+  return (g*cur + k*prev) / (g + k);
+}
+// recent (last-4) weight shrinks when fewer than 4 games have been played
+const recentW = (ws, g) => (1 - ws) * Math.min(g ?? 4, 4) / 4;
+// target share used for a teammate (or the player himself): this season + last season + last 4
+function shareOf(c, ws){
+  const sea = stab(c.ts, c.g ?? 99, c.prevTs, priorK('ts', c.moved));
+  if (sea == null) return 0;
+  const w = c.l4ts == null ? 0 : recentW(ws, c.g);
+  return (1 - w)*sea + w*c.l4ts;
+}
+function seasonYPG(p){ const pv = p.prev || {}; return stab(p.ypg, p.g, pv.ypg, priorK('ypg', pv.moved)); }
+const pctTxt = v => v == null ? '—' : f1(v) + '%';
 
 // ---------- coverage helpers ----------
 // Two-option pairs: fill the blank side with 100 − the entered side.
@@ -533,7 +584,7 @@ function covDim(D, I, S){
 // ====================================================================================
 function model(I){
   const E = [], W = [], S = I.set;
-  if (I.ypg == null) E.push('Season receiving yards / game is required.');
+  if (I.ypg == null && I.prevYpg == null) E.push("Season (or last season's) receiving yards / game is required.");
   if (I.line == null || I.line <= 0) E.push('Sportsbook yardage line is required.');
   const active = (I.dims || []).filter(D => D.rates.some(v => v != null && v > 0));
   const hasFTN = I.yprrAll > 0 && active.length > 0;
@@ -543,8 +594,11 @@ function model(I){
   } else if (!hasFTN) W.push('No FTN data');
   if (E.length) return { errors: E };
 
-  const base = I.l4ypg == null ? I.ypg : S.ws*I.ypg + (1-S.ws)*I.l4ypg;
-  const bTS = I.seasonTS == null ? null : blendTS(I.seasonTS, I.l4TS, S.ws);
+  const gp = I.gp ?? (I.ypg != null ? 99 : 0), kY = priorK('ypg', I.moved), kT = priorK('ts', I.moved);
+  const seasonY = stab(I.ypg, gp, I.prevYpg, kY), rW = I.l4ypg == null ? 0 : recentW(S.ws, gp);
+  const base = (1 - rW)*seasonY + rW*(I.l4ypg ?? 0);
+  const seasonT = stab(I.seasonTS, gp, I.prevTS, kT), rWt = I.l4TS == null ? 0 : recentW(S.ws, gp);
+  const bTS = seasonT == null ? null : (1 - rWt)*seasonT + rWt*(I.l4TS ?? 0);
   const tsF = I.projTS != null && bTS ? I.projTS / bTS : 1;
   const volF = I.attAvg && I.projAtt ? I.projAtt / I.attAvg : 1;
 
@@ -585,7 +639,7 @@ function model(I){
   let side = null;
   if (evO != null && (evO > 0 || evU > 0)) side = evO >= evU ? 'over' : 'under';
   const gap = ((fair ?? mean) - I.line) / I.line;
-  return { errors: [], warns: W, hasFTN, mean, m1, m2, rw, rt, fair, pOver, mktOver, oO, uO, evO, evU, side,
+  return { errors: [], warns: W, hasFTN, mean, m1, m2, rw, rt, fair, pOver, mktOver, oO, uO, evO, evU, side, seasonY, seasonT, rW, gp, kY,
     bestEV: side ? (side === 'over' ? evO : evU) : Math.max(evO ?? -999, evU ?? -999),
     gap, flag: Math.abs(gap) > S.edgeThresh, line: I.line, base, tsF, bTS, volF, cov, dw, defRaw, defF, injF, qbF, wxF: wx.f, wxNote: wx.note, dist: d, I };
 }
@@ -594,7 +648,7 @@ function model(I){
 // Memory (FTN data, own lines) shared by both views
 // ====================================================================================
 const mem = () => store.get(K.mem) || {};
-const memSet = (k, v) => { const m = mem(); if (v == null) delete m[k]; else m[k] = v; store.set(K.mem, m); };
+const memSet = (k, v) => { const m = mem(); if (v == null) delete m[k]; else m[k] = v; if (!Sync.applying) Sync.dirtyMem.add(k); store.set(K.mem, m); };
 const covKey = (wk, opp, m) => `cov|${wk}|${String(opp).toUpperCase()}|${m}`;
 const splKey = (name, m) => `yprr|${normName(name)}|${m}`;
 const infoKey = name => `pinfo|${normName(name)}`;
@@ -708,27 +762,40 @@ function renderStatus(){
 function teamsThisWeek(){ const s = new Set(); (DATA.games||[]).forEach(g => { s.add(g.home); s.add(g.away); }); return s; }
 function slatePlayers(showInjured = false){
   const playing = teamsThisWeek();
-  let list = Object.entries(DATA.players).filter(([,p]) => (p.pos === 'WR' || p.pos === 'TE') && p.g >= 1 && (showInjured || !isOut(p.status)));
+  let list = Object.entries(DATA.players).filter(([id,p]) => (p.pos === 'WR' || p.pos === 'TE') && (p.g >= 1 || p.prev) && (showInjured || !isOutId(id, p.status)));
   const on = list.filter(([,p]) => playing.has(p.team)); if (on.length) list = on;
-  return list.sort((a,b) => b[1].ypg - a[1].ypg);
+  return list.sort((a,b) => (seasonYPG(b[1]) ?? 0) - (seasonYPG(a[1]) ?? 0));
+}
+// Every WR/TE (any status) for the pickers; injured players listed last with their status.
+function allPlayersForPick(){
+  return slatePlayers(true).sort((a,b) => (isOutId(a[0], a[1].status) - isOutId(b[0], b[1].status)) || ((seasonYPG(b[1]) ?? 0) - (seasonYPG(a[1]) ?? 0)))
+    .map(([id,p]) => [id, `${p.name} · ${p.team} ${p.pos}${isOutId(id, p.status) ? ' · ' + p.status : ''}${p.g ? '' : ' · no games yet'}`]);
 }
 function buildPicker(){
-  window.__pickMap = {};
-  $('pickList').innerHTML = slatePlayers().map(([id,p]) => {
-    const label = `${p.name} · ${p.team} ${p.pos}`; window.__pickMap[label] = id; return `<option value="${esc(label)}">`; }).join('');
+  window.__pickMap = {}; window.__addMap = {};
+  const opts = allPlayersForPick();
+  $('pickList').innerHTML = opts.map(([id,label]) => { window.__pickMap[label] = id; return `<option value="${esc(label)}">`; }).join('');
+  $('slAddList').innerHTML = opts.map(([id,label]) => { window.__addMap[label] = id; return `<option value="${esc(label)}">`; }).join('');
 }
 const gameFor = team => (DATA.games||[]).find(g => g.home === team || g.away === team);
 
 // ---------- player loading ----------
 const OUT_STATUS = new Set(['IR', 'Released', 'Out', 'Doubtful']);
 const isOut = st => OUT_STATUS.has(st);
-function defaultOut(t, id){ return new Set((t.catchers||[]).filter(c => c.id !== id && isOut(c.status)).map(c => c.id)); }
+// "He's playing" overrides (per week) for players the data still lists as IR/Out/Doubtful
+const actKey = id => `act|${DATA ? DATA.meta.week : ''}|${id}`;
+const isActivated = id => !!(DATA && mem()[actKey(id)]);
+const isOutId = (id, st) => !isActivated(id) && isOut(st);
+const badgeFor = (id, st) => isActivated(id) && isOut(st) ? `<span class="badge b-Active">Playing (your override)</span>` : (st ? `<span class="badge b-${esc(st)}">${esc(st)}</span>` : '');
+function plistGet(){ const x = store.get(K.plist) || {}; return { inc: x.inc || [], exc: x.exc || [] }; }
+function plistSet(x){ store.set(K.plist, { inc: [...new Set(x.inc)], exc: [...new Set(x.exc)] }); }
+function defaultOut(t, id){ return new Set((t.catchers||[]).filter(c => c.id !== id && isOutId(c.id, c.status)).map(c => c.id)); }
 const dbId = d => `${d.name}|${d.pos}`;
 function defaultDbOut(ot){ return new Set(((ot && ot.dbs) || []).filter(d => isOut(d.status)).map(dbId)); }
 function defaultQB(t){
   const qbs = t.qbs || []; if (!qbs.length) return null;
-  const inc = qbs.find(q => q.incumbent) || qbs[0], healthy = qbs.filter(q => !isOut(q.status));
-  return { inc, starter: isOut(inc.status) && healthy.length ? healthy[0] : inc };
+  const inc = qbs.find(q => q.incumbent) || qbs[0], healthy = qbs.filter(q => !isOutId(q.id, q.status));
+  return { inc, starter: isOutId(inc.id, inc.status) && healthy.length ? healthy[0] : inc };
 }
 function loadPlayer(id, fill = true){
   const p = DATA.players[id]; if (!p) return;
@@ -738,7 +805,9 @@ function loadPlayer(id, fill = true){
   const ov = povrGet(p.name);
   if (fill){
     set('player', p.name); set('team', p.team); set('week', DATA.meta.week); set('opp', opp);
+    const pv = p.prev || {};
     set('ypg', ov.ypg ?? p.ypg); set('l4ypg', ov.l4ypg ?? p.l4ypg); set('seasonTS', p.ts); set('l4TS', p.l4ts); set('adot', ov.adot ?? p.adot); set('teamDb', p.teamDb);
+    set('gp', p.g); set('prevYpg', pv.ypg); set('prevTS', pv.ts); $('moved').checked = !!pv.moved;
     set('attAvg', t.attPg); set('dbPg', t.dbPg); set('teamG', t.g); set('lgYPA', DATA.league.ya);
     set('oppYPA', ot ? ot.oppYA : null); set('oppG', ot ? ot.g : null);
     set('total', g ? gameLines(g).total : null); set('spread', g ? teamSpread(g, p.team) : null);
@@ -746,11 +815,14 @@ function loadPlayer(id, fill = true){
     recallDetail(true);
   }
   if (g){
-    const st = p.status ? ` <span class="badge b-${esc(p.status)}">${esc(p.name)}: ${esc(p.status)}</span>${isOut(p.status) ? ' <span class="bad">Not expected to play.</span>' : ''}` : '';
+    const st = !p.status ? '' : isActivated(id) && isOut(p.status)
+      ? ` ${badgeFor(id, p.status)} <span class="sub">(data still says ${esc(p.status)})</span> <button type="button" class="small" data-deactivate="${esc(id)}">Undo</button>`
+      : ` <span class="badge b-${esc(p.status)}">${esc(p.name)}: ${esc(p.status)}</span>${isOut(p.status) ? ` <span class="bad">Not expected to play.</span> <button type="button" class="small" data-activate="${esc(id)}">He's playing: treat as active this week</button>` : ''}`;
     const sp = num('spread');
     $('gameInfo').innerHTML = `<b>${esc(p.team)}</b> ${home ? 'vs' : '@'} <b>${esc(opp)}</b> · ${esc(g.gameday)} ${esc(g.gametime)} ET · ` +
       `${sp == null ? 'spread n/a' : (sp > 0 ? 'favored by ' + sp : sp < 0 ? 'underdog by ' + (-sp) : "pick'em")} · total ${gameLines(g).total ?? 'n/a'}${st}` +
-      `<br>Last games (wk, opp, tgt, yds): ${p.log.map(l => `W${l[0]} ${esc(l[1])} ${l[2]}/${l[3]}`).join(' · ')}`;
+      `<br>${p.log.length ? `Last games (wk, opp, tgt, yds): ${p.log.map(l => `W${l[0]} ${esc(l[1])} ${l[2]}/${l[3]}`).join(' · ')}` : 'No games yet this season.'}` +
+      (p.prev ? ` · Last season (${esc(p.prev.team)}): ${p.prev.ypg} yds/g, ${p.prev.ts}% target share in ${p.prev.g} games` : '');
   } else $('gameInfo').innerHTML = '<span class="warn">No game found for this team this week.</span>';
   renderMates(); if (fill){ recomputeTS(); if (ov.projTS != null) set('projTS', ov.projTS); }
   renderDbs();
@@ -766,8 +838,8 @@ function renderMates(){
   $('mateBox').classList.remove('hidden');
   $('mateBody').innerHTML = t.catchers.filter(c => c.id !== curId).map(c => `
     <tr><td><input type="checkbox" class="mateOut" data-id="${esc(c.id)}" ${out.has(c.id) ? 'checked' : ''}></td>
-      <td>${esc(c.name)} <span class="muted">${esc(c.pos)}</span>${c.status ? `<span class="badge b-${esc(c.status)}">${esc(c.status)}</span>` : ''}</td>
-      <td class="num">${f1(c.ts)}%</td><td class="num">${f1(c.l4ts)}%</td><td class="num">${f1(blendTS(c.ts, c.l4ts, ws))}%</td>
+      <td>${esc(c.name)} <span class="muted">${esc(c.pos)}</span>${badgeFor(c.id, c.status)}</td>
+      <td class="num">${pctTxt(c.ts)}</td><td class="num">${pctTxt(c.l4ts)}</td><td class="num">${f1(shareOf(c, ws))}%</td>
       <td class="num">${c.missed ? `${c.missed} g (${c.missedL4 || 0})` : '—'}</td></tr>`).join('');
 }
 // Share of an absent player's targets NOT already reflected in teammates' stats.
@@ -777,19 +849,34 @@ function stillToRedistribute(c, teamG, ws){
   const a = teamG ? Math.min(1, (c.missed || 0) / teamG) : 0, k = Math.min(4, c.missedL4 || 0) / 4;
   return Math.max(0, 1 - (ws*a + (1-ws)*k));
 }
-function redistribute(p, t, outSet, sTS, lTS, ws){
-  const base = blendTS(sTS ?? p.ts, lTS, ws);
-  let full = 0, vac = 0;
-  (t.catchers||[]).filter(c => outSet.has(c.id)).forEach(c => { const sh = blendTS(c.ts, c.l4ts, ws); full += sh; vac += sh * stillToRedistribute(c, t.g, ws); });
-  return { base, vac, full, proj: vac < 100 ? base/(1 - vac/100) : base };
+const RETURN_MIN_SHARE = 10;   // % target share; smaller players' absences mostly go to like-for-like backups
+// self = { ts, l4ts, g, prevTs, moved } for the player being projected.
+// OUT teammates: their share not already in teammates' stats is redistributed (share goes up).
+// RETURNING teammates (missed games, now playing): the part of their absence that inflated
+// teammates' stats is taken back out (share goes down).
+function redistribute(self, selfId, t, outSet, ws){
+  const base = shareOf(self, ws);
+  let full = 0, vac = 0, back = 1; const backNames = [];
+  (t.catchers||[]).forEach(c => {
+    if (c.id === selfId) return;
+    const sh = shareOf(c, ws), still = stillToRedistribute(c, t.g, ws);
+    if (outSet.has(c.id)){ full += sh; vac += sh * still; }
+    else if ((c.missedL4 || 0) > 0 && sh >= RETURN_MIN_SHARE){   // only meaningful players who missed recent games
+      const rho = 1 - still, sv = Math.min(0.9, sh/100), f = 1 / (1 - rho + rho/(1 - sv));
+      if (f < 0.995){ back *= f; backNames.push(c.name); }
+    }
+  });
+  return { base, vac, full, back, backNames, proj: (vac < 100 ? base/(1 - vac/100) : base) * back };
 }
 function recomputeTS(){
   const p = curId && DATA && DATA.players[curId], t = p && DATA.teams[p.team]; if (!t) return;
-  const r = redistribute(p, t, out, num('seasonTS'), num('l4TS'), settings().ws);
+  const self = { ts: num('seasonTS'), l4ts: num('l4TS'), g: num('gp') ?? p.g, prevTs: num('prevTS'), moved: $('moved').checked };
+  const r = redistribute(self, curId, t, out, settings().ws);
   set('projTS', +r.proj.toFixed(1));
-  $('mateInfo').textContent = r.full > 0
-    ? `Out players normally draw ${f1(r.full)}% of targets. ${f1(r.full - r.vac)}% of that is already reflected in teammates' stats (games they've already missed), so ${f1(r.vac)}% is redistributed → ${p.name}'s share goes from ${f1(r.base)}% to ${f1(r.proj)}%.`
-    : 'No teammates marked out.';
+  const parts = [];
+  if (r.full > 0) parts.push(`Out players normally draw ${f1(r.full)}% of targets. ${f1(r.full - r.vac)}% of that is already reflected in teammates' stats (games they've already missed), so ${f1(r.vac)}% is redistributed.`);
+  if (r.back < 1) parts.push(`Returning from missed games: ${r.backNames.join(', ')}, so ${p.name}'s share is trimmed ×${f3(r.back)}.`);
+  $('mateInfo').textContent = parts.length ? `${parts.join(' ')} → ${p.name}'s share goes from ${f1(r.base)}% to ${f1(r.proj)}%.` : 'No teammates marked out or returning.';
 }
 
 // ---------- #10 defenders ----------
@@ -931,6 +1018,7 @@ function rememberOwn(){
 function gatherDetail(){
   const c = readCov(), opp = $('opp').value.trim().toUpperCase();
   return { strict: true, mode, set: settings(), ypg: num('ypg'), l4ypg: num('l4ypg'), seasonTS: num('seasonTS'), l4TS: num('l4TS'), projTS: num('projTS'),
+    gp: num('gp'), prevYpg: num('prevYpg'), prevTS: num('prevTS'), moved: $('moved').checked,
     attAvg: num('attAvg'), projAtt: num('projAtt'), dbPg: num('dbPg'), oppYPA: num('oppYPA'), lgYPA: num('lgYPA'), oppG: num('oppG'),
     dbOut: dbCounts(DATA && DATA.teams[opp], dbOut), incYA: num('incYA'), qbYA: num('qbYA'),
     wx: { indoor: $('indoor').checked, wind: num('wind'), precip: $('precip').checked },
@@ -999,7 +1087,8 @@ function render(r){
   const fx = v => `<span class="${v > 1.0005 ? 'ok' : v < 0.9995 ? 'bad' : ''}">×${f3(v)}</span>`;
   const s = I.set;
   $('outBreak').innerHTML = `
-    <tr><td>Baseline YPG</td><td class="num">${I.l4ypg == null ? I.ypg + ' season' : `${Math.round(s.ws*100)}% × ${I.ypg} + ${Math.round(100-s.ws*100)}% × ${I.l4ypg}`}</td><td class="num">${f1(r.base)}</td></tr>
+    <tr><td>Baseline YPG<br><span class="sub">${I.prevYpg != null && r.gp < 99 ? `this season ${I.ypg ?? '—'} (${r.gp} g) + last season ${I.prevYpg} (worth ${r.kY} g) = ${f1(r.seasonY)}` : 'this season only'}</span></td>
+      <td class="num">${r.rW > 0 ? `${Math.round((1-r.rW)*100)}% × ${f1(r.seasonY)} + ${Math.round(r.rW*100)}% × ${I.l4ypg} (last 4)` : f1(r.seasonY) + ' season'}</td><td class="num">${f1(r.base)}</td></tr>
     <tr><td>Target share</td><td class="num">${I.projTS != null && r.bTS ? `${f1(I.projTS)}% ÷ ${f1(r.bTS)}% blend` : 'not used'}</td><td class="num">${fx(r.tsF)}</td></tr>
     <tr><td>Pass volume</td><td class="num">${I.attAvg && I.projAtt ? `${f1(I.projAtt)} ÷ ${f1(I.attAvg)}` : 'not used'}</td><td class="num">${fx(r.volF)}</td></tr>
     <tr><td>Coverage matchup<br><span class="sub">raw ×${f3(r.cov.raw)}, ${esc(r.cov.method)}</span></td><td class="num">${f2(r.cov.mY)} vs ${f2(I.yprrAll)} YPRR</td><td class="num">${fx(r.cov.f)}</td></tr>
@@ -1049,7 +1138,8 @@ function slateInputs(pid){
     const arr = src => Array.from({length:n}, (_,i) => pnum((src || [])[i]));
     return { dim, rates: arr(rr), yprrs: arr(sp.y), routesBy: arr(sp.r) };
   });
-  const tsAuto = redistribute(p, t, teamOut(p.team, pid), p.ts, p.l4ts, s.ws).proj;
+  const pv = p.prev || {};
+  const tsAuto = redistribute({ ts: p.ts, l4ts: p.l4ts, g: p.g, prevTs: pv.ts, moved: pv.moved }, pid, t, teamOut(p.team, pid), s.ws).proj;
   const pa = g ? teamProjAtt(p.team, g) : { v: null }, qb = teamQB(p.team);
   const w = g ? gameWx(g) : { indoor:false, wind:null, precip:false };
   let line = null, over = null, under = null, book = '';
@@ -1057,6 +1147,7 @@ function slateInputs(pid){
   else { const bs = booksFor(p.name); if (bs.length){ const b = bs[pickBook(bs, p.name)]; line = b.line; over = b.over; under = b.under; book = b.book; } }
   return { pid, p, opp, g, book, tsAuto, I: { strict:false, mode, set: s,
     ypg: ov.ypg ?? p.ypg, l4ypg: ov.l4ypg ?? p.l4ypg, seasonTS: p.ts, l4TS: p.l4ts, projTS: ov.projTS ?? tsAuto,
+    gp: p.g, prevYpg: pv.ypg ?? null, prevTS: pv.ts ?? null, moved: !!pv.moved,
     attAvg: t.attPg, projAtt: pa.v, dbPg: t.dbPg, oppYPA: ot ? ot.oppYA : null, lgYPA: DATA.league.ya, oppG: ot ? ot.g : null,
     dbOut: dbCounts(ot, opp ? secondaryOut(opp) : new Set()), incYA: qb ? qb.inc.ya : null, qbYA: qb ? qb.starter.ya : null,
     wx: { indoor: !!w.indoor, wind: w.wind, precip: !!w.precip }, dims,
@@ -1065,10 +1156,14 @@ function slateInputs(pid){
 }
 function slateList(){
   const minY = num('slMinYpg') ?? 0, q = $('slSearch').value.trim().toLowerCase(), lineOnly = $('slLineOnly').checked;
-  return slatePlayers($('slShowInj').checked).map(([id]) => id).filter(id => {
+  const pl_ = plistGet(), inc = new Set(pl_.inc), exc = new Set(pl_.exc);
+  return slatePlayers(true).map(([id]) => id).filter(id => {
     const p = DATA.players[id];
     if (slTeams.size && !slTeams.has(p.team)) return false;
-    if (p.ypg < minY) return false;
+    if (exc.has(id)) return false;
+    if (inc.has(id)) return true;                              // added players always show
+    if (!$('slShowInj').checked && isOutId(id, p.status)) return false;
+    if ((seasonYPG(p) ?? 0) < minY) return false;
     if (q && !(`${p.name} ${p.team}`.toLowerCase().includes(q))) return false;
     if (lineOnly && lineMode !== 'own' && !booksFor(p.name).length) return false;
     return true;
@@ -1096,7 +1191,7 @@ function ctxHeader(g){
 function ctxTeamHTML(g, team){
   const t = DATA.teams[team] || {}, outS = teamOut(team, null), dbS = secondaryOut(team), tq = teamQB(team), pa = teamProjAtt(team, g), ws = settings().ws;
   const qb = tq ? `<select class="cx-qb" data-team="${esc(team)}">${(t.qbs || []).map(q => `<option value="${esc(q.id)}"${q.id === tq.starter.id ? ' selected' : ''}>${esc(q.name)}${q.incumbent ? ' (usual starter)' : ''} · ${f2(q.ya)} Y/A${q.status ? ' · ' + esc(q.status) : ''}</option>`).join('')}</select>` : '<span class="sub">n/a</span>';
-  const mates = (t.catchers || []).map(c => `<label><input type="checkbox" class="cx-out" data-team="${esc(team)}" data-id="${esc(c.id)}"${outS.has(c.id) ? ' checked' : ''}>${esc(c.name)}&nbsp;<span class="muted">${esc(c.pos)} ${f1(blendTS(c.ts, c.l4ts, ws))}%${c.missed ? ` [${c.missed}g]` : ''}</span>${badge(c.status)}</label>`).join('') || '<span class="sub">n/a</span>';
+  const mates = (t.catchers || []).map(c => `<label><input type="checkbox" class="cx-out" data-team="${esc(team)}" data-id="${esc(c.id)}"${outS.has(c.id) ? ' checked' : ''}>${esc(c.name)}&nbsp;<span class="muted">${esc(c.pos)} ${f1(shareOf(c, ws))}%${c.missed ? ` [${c.missed}g]` : ''}</span>${badgeFor(c.id, c.status)}</label>`).join('') || '<span class="sub">n/a</span>';
   const dbs = (t.dbs || []).map(d => `<label><input type="checkbox" class="cx-db" data-team="${esc(team)}" data-id="${esc(dbId(d))}"${dbS.has(dbId(d)) ? ' checked' : ''}>${esc(d.name)}&nbsp;<span class="muted">${esc(d.pos)} ${d.pct}% snaps</span>${badge(d.status)}</label>`).join('') || '<span class="sub">n/a</span>';
   return `<div class="ctxTeam"><div class="ctxH">${esc(team)} offense</div>
     <label class="lbl">Starting QB</label>${qb}
@@ -1187,14 +1282,20 @@ function renderSlate(){
       let lc;
       if (own){ const o = mem()[ownKey(wkKey(), p.name)] || {}; lc = `<td class="num grp">${inp('s-line', o.line, 0.5)}</td><td class="num">${inp('s-over', o.over, 1)}</td><td class="num">${inp('s-under', o.under, 1)}</td>`; }
       else lc = `<td class="grp" id="sb-${esc(pid)}"></td><td class="num" id="sl-${esc(pid)}"></td><td class="num" id="so-${esc(pid)}"></td>`;
-      return `<tr class="main" id="sr-${esc(pid)}"><td><b>${esc(p.name)}</b> <span class="muted">${esc(p.pos)} ${esc(p.team)}</span>${badge(p.status)}</td>
+      return `<tr class="main" id="sr-${esc(pid)}"><td><b>${esc(p.name)}</b> <span class="muted">${esc(p.pos)} ${esc(p.team)}</span>${badgeFor(pid, p.status)}${p.g ? '' : ' <span class="sub">(last season only)</span>'}</td>
         <td>${esc(opp)}</td>${ftn}${lc}
         <td class="num grp" id="o-mean-${esc(pid)}"></td><td class="num" id="o-fair-${esc(pid)}"></td><td class="num" id="o-p-${esc(pid)}"></td>
         <td id="o-side-${esc(pid)}"></td><td class="num" id="o-ev-${esc(pid)}"></td><td id="o-ftn-${esc(pid)}"></td>
-        <td><button type="button" class="small" data-adj="${esc(pid)}">Adjust</button> <button type="button" class="small" data-open="${esc(pid)}">Open</button></td></tr>` + adjRowHTML(pid);
+        <td><button type="button" class="small" data-adj="${esc(pid)}">Adjust</button> <button type="button" class="small" data-open="${esc(pid)}">Open</button> <button type="button" class="small" data-hide="${esc(pid)}" title="Hide this player from the slate">Hide</button></td></tr>` + adjRowHTML(pid);
     }).join('') + '</tbody>';
   slRows.forEach(computeRow);
+  renderPlist();
   slateSummary();
+}
+function renderPlist(){
+  const pl_ = plistGet(), nm = id => DATA.players[id] ? `${DATA.players[id].name} (${DATA.players[id].team})` : id;
+  $('slIncList').innerHTML = pl_.inc.length ? pl_.inc.map(id => `<span class="pchip">${esc(nm(id))} <button type="button" data-uninc="${esc(id)}" title="Remove">✕</button></span>`).join('') : 'none';
+  $('slExcList').innerHTML = pl_.exc.length ? pl_.exc.map(id => `<span class="pchip">${esc(nm(id))} <button type="button" data-unexc="${esc(id)}" title="Show again">↺</button></span>`).join('') : 'none · use the Hide button on any row';
 }
 function slateSummary(){
   $('slInfo').textContent = `${slRows.length} players · ${slRows.filter(id => slRes[id] && slRes[id].hasFTN).length} with FTN data · ${slRows.filter(id => slRes[id] && slRes[id].side && slRes[id].hasFTN).length} +EV with FTN data`;
@@ -1276,11 +1377,18 @@ function exportSlate(){
 // ====================================================================================
 // LOG
 // ====================================================================================
-function getLog(){ let l = store.get(K.log); if (!l){ l = store.get(K.oldLog) || []; store.set(K.log, l); } return l; }
+function getLog(){
+  let l = store.get(K.log), changed = false;
+  if (!l){ l = store.get(K.oldLog) || []; changed = true; }
+  l.forEach((e, i) => { if (!e.id){ e.id = `${String(Date.parse(e.date) || 0).padStart(13, '0')}-m${i}`; changed = true; } });
+  if (changed){ Sync.applying = true; store.set(K.log, l); Sync.applying = false; }
+  return l;
+}
 const setLog = l => { store.set(K.log, l); renderLog(); };
 function logEntry(r, player, opp, week, book){
   const pSide = r.side ? (r.side === 'over' ? r.pOver : 1 - r.pOver) : null;
-  return { date: new Date().toISOString().slice(0,10), player, opp, week, proj: r.mean, fair: r.fair, line: r.line, book,
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`; Sync.dirtyLog.add(id);
+  return { id, date: new Date().toISOString().slice(0,10), player, opp, week, proj: r.mean, fair: r.fair, line: r.line, book,
     side: r.side, odds: r.side ? (r.side === 'over' ? r.oO : r.uO) : null, pSide, ev: r.side ? (r.side === 'over' ? r.evO : r.evU) : null,
     actual: '', overOdds: r.oO, underOdds: r.uO, m1: r.m1, m2: r.m2, tsF: r.tsF, volF: r.volF, covRaw: r.cov.raw, covF: r.cov.f, covMethod: r.cov.method,
     defF: r.defF, injF: r.injF, qbF: r.qbF, wxF: r.wxF, seasonW: r.I.set.ws, rw: r.rw };
@@ -1331,7 +1439,7 @@ function exportLog(){
 // ====================================================================================
 // EVENTS
 // ====================================================================================
-const ATT_INPUTS = new Set(['attAvg','teamG','total','spread']), TS_INPUTS = new Set(['seasonTS','l4TS']);
+const ATT_INPUTS = new Set(['attAvg','teamG','total','spread']), TS_INPUTS = new Set(['seasonTS','l4TS','gp','prevTS']);
 const OWN_INPUTS = new Set(['line','overOdds','underOdds','myBook']);
 const PLAYER_OVR = new Set(['ypg','l4ypg','adot','projTS']);
 const SETTINGS_INPUTS = new Set(['seasonW','rw','kMult','wLegacy','edgeThresh','precipPct']);
@@ -1339,6 +1447,18 @@ const inSlate = el => !!el.closest('#viewSlate');
 const curPlayer = () => curId && DATA ? DATA.players[curId] : null;
 const curGame = () => { const p = curPlayer(); return p ? gameFor(p.team) : null; };
 const isToggle = t => t.type === 'checkbox' || t.tagName === 'SELECT';
+// Mark a player the data lists as IR/Out/Doubtful as playing this week (or undo).
+function setActive(id, on){
+  const p = DATA.players[id]; if (!p) return;
+  memSet(actKey(id), on ? true : null);
+  const c = ctxGet(p.team);                        // keep any edited "out" list for his team consistent
+  if (c.out){ const s_ = new Set(c.out); on ? s_.delete(id) : s_.add(id); ctxSet(p.team, { out: [...s_] }); }
+  buildPicker();
+}
+function refreshViews(){
+  if (!$('viewSlate').classList.contains('hidden')){ renderSlate(); sortSlate(); }
+  else if (curId) loadPlayer(curId, true);
+}
 function settingsChanged(){
   if (curPlayer()){ recomputeTS(); renderMates(); const ov = povrGet(curPlayer().name); if (ov.projTS != null) set('projTS', ov.projTS); }
   calc(); saveInputs();
@@ -1347,11 +1467,19 @@ function settingsChanged(){
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.classList.contains('actIn')){
-    const log = getLog(); log[+t.dataset.i].actual = t.value; store.set(K.log, log);
+    const log = getLog(); log[+t.dataset.i].actual = t.value; Sync.dirtyLog.add(log[+t.dataset.i].id); store.set(K.log, log);
     clearTimeout(window.__logT); window.__logT = setTimeout(renderLog, 400); return;
   }
   if (SETTINGS_INPUTS.has(t.id)){ settingsChanged(); return; }
   if (isToggle(t)) return;                                   // checkboxes/selects are handled on "change"
+  if (t.id === 'slAdd'){
+    const id = window.__addMap && window.__addMap[t.value]; if (!id) return;
+    const pl_ = plistGet(); pl_.inc.push(id); pl_.exc = pl_.exc.filter(x => x !== id); plistSet(pl_);
+    const p = DATA.players[id];
+    if (isOutId(id, p.status)) setActive(id, true);
+    if (slTeams.size && !slTeams.has(p.team)){ slTeams.add(p.team); store.set(K.slTeams, [...slTeams]); }
+    t.value = ''; t.blur(); renderSlate(); sortSlate(); return;
+  }
   if (inSlate(t)){
     if (['slMinYpg','slSearch'].includes(t.id)){ clearTimeout(window.__slT); window.__slT = setTimeout(() => { renderSlate(); sortSlate(); }, 300); return; }
     if (!ctxInput(t)) slateInput(t);
@@ -1395,13 +1523,19 @@ document.addEventListener('change', e => {
   else if (t.id === 'qbSel'){ const q = DATA.teams[p.team].qbs.find(x => x.id === t.value); if (q) set('qbYA', q.ya); ctxSet(p.team, { qb: t.value }); }
   else if (t.id === 'bookSel'){ applyBook(+t.value); if (p && window.__books[+t.value]) povrSet(p.name, { book: window.__books[+t.value].book }); }
   else if (t.id === 'indoor' || t.id === 'precip'){ if (p && g) gctxSet(g.id, { [t.id]: t.checked }); }
+  else if (t.id === 'moved'){ recomputeTS(); }
   else return;
   calc(); saveInputs();
 });
 document.addEventListener('click', e => {
   const t = e.target;
-  if (t.dataset.del !== undefined){ const log = getLog(); log.splice(+t.dataset.del, 1); setLog(log); return; }
+  if (t.dataset.del !== undefined){ const log = getLog(), gone = log.splice(+t.dataset.del, 1)[0]; if (gone) Sync.delLog.add(gone.id); setLog(log); return; }
   if (t.dataset.open){ showTab('single'); loadPlayer(t.dataset.open, true); try { window.scrollTo(0, 0); } catch(_){} return; }
+  if (t.dataset.hide){ const pl_ = plistGet(); pl_.exc.push(t.dataset.hide); pl_.inc = pl_.inc.filter(x => x !== t.dataset.hide); plistSet(pl_); renderSlate(); sortSlate(); return; }
+  if (t.dataset.uninc){ const pl_ = plistGet(); pl_.inc = pl_.inc.filter(x => x !== t.dataset.uninc); plistSet(pl_); renderSlate(); sortSlate(); return; }
+  if (t.dataset.unexc){ const pl_ = plistGet(); pl_.exc = pl_.exc.filter(x => x !== t.dataset.unexc); plistSet(pl_); renderSlate(); sortSlate(); return; }
+  if (t.dataset.activate){ setActive(t.dataset.activate, true); refreshViews(); return; }
+  if (t.dataset.deactivate){ setActive(t.dataset.deactivate, false); refreshViews(); return; }
   if (t.dataset.adj){ const pid = t.dataset.adj; slOpen.has(pid) ? slOpen.delete(pid) : slOpen.add(pid); const a = $('adj-' + pid); if (a) a.classList.toggle('hidden'); return; }
   if (t.classList.contains('tchip')){ const tm = t.dataset.team; slTeams.has(tm) ? slTeams.delete(tm) : slTeams.add(tm); store.set(K.slTeams, [...slTeams]); renderSlate(); sortSlate(); return; }
   if (t.id === 'slAll'){ slTeams = new Set(); store.set(K.slTeams, []); renderSlate(); sortSlate(); return; }
@@ -1434,9 +1568,142 @@ $('resetBtn').onclick = () => {
   buildCoverageRows(); calc(); saveInputs();
 };
 $('exportBtn').onclick = exportLog;
-$('clearBtn').onclick = () => { if (confirm('Delete every saved projection?')) setLog([]); };
+$('clearBtn').onclick = () => { if (confirm('Delete every saved projection?')){ getLog().forEach(e => Sync.delLog.add(e.id)); setLog([]); } };
 $('slSave').onclick = saveSlateBets;
 $('slExport').onclick = exportSlate;
+
+// ====================================================================================
+// CROSS-DEVICE SYNC: everything you enter is mirrored to a private (secret) GitHub Gist
+// on your own account. Each device needs the same token once. Last edit wins, except
+// FTN entries / context (merged per item) and the log (merged per bet).
+// ====================================================================================
+const SYNC_FILE = 'wr-model-sync.json', SYNC_DESC = 'WR Yards Model sync (do not edit)';
+function syncCfg(){ try { return JSON.parse(localStorage.getItem(K.sync)) || {}; } catch(e){ return {}; } }
+function syncCfgSet(patch){
+  const c = Object.assign(syncCfg(), patch); Object.keys(c).forEach(k => { if (c[k] == null) delete c[k]; });
+  try { localStorage.setItem(K.sync, JSON.stringify(c)); } catch(e){}
+}
+function syncSnapshot(){ const o = {}; SYNC_KEYS.forEach(k => { const v = store.get(k); if (v !== null && v !== undefined) o[k] = v; }); return o; }
+function syncApply(data){
+  Sync.applying = true;
+  try { SYNC_KEYS.forEach(k => { if (k in data) localStorage.setItem(k, JSON.stringify(data[k])); else localStorage.removeItem(k); }); }
+  finally { Sync.applying = false; }
+}
+function takeDirty(){ const D = { keys: Sync.dirty, mem: Sync.dirtyMem, log: Sync.dirtyLog, del: Sync.delLog };
+  Sync.dirty = new Set(); Sync.dirtyMem = new Set(); Sync.dirtyLog = new Set(); Sync.delLog = new Set(); return D; }
+function restoreDirty(D){ D.keys.forEach(x => Sync.dirty.add(x)); D.mem.forEach(x => Sync.dirtyMem.add(x)); D.log.forEach(x => Sync.dirtyLog.add(x)); D.del.forEach(x => Sync.delLog.add(x)); }
+const hasDirty = D => D.keys.size || D.mem.size || D.log.size || D.del.size;
+// L = this device, R = other copy, D = what this device changed since the last sync.
+// first = this device has never synced: keep everything from both (other copy wins ties).
+function syncMerge(L, R, first, D){
+  const out = {}, keys = new Set([...Object.keys(L), ...Object.keys(R)]);
+  keys.forEach(k => {
+    const l = L[k], r = R[k];
+    if (k === K.mem){
+      const m = first ? Object.assign({}, l || {}, r || {}) : Object.assign({}, r || {});
+      if (!first) D.mem.forEach(sk => { if (l && sk in l) m[sk] = l[sk]; else delete m[sk]; });
+      out[k] = m;
+    } else if (k === K.log){
+      const map = new Map(); (r || []).forEach(e => map.set(e.id, e));
+      (l || []).forEach(e => { if (first ? !map.has(e.id) : D.log.has(e.id)) map.set(e.id, e); });
+      if (!first) D.del.forEach(id => map.delete(id));
+      out[k] = [...map.values()].sort((a, b) => String(b.id).localeCompare(String(a.id)));
+    } else out[k] = r === undefined ? l : (!first && D.keys.has(k) ? l : r);
+    if (out[k] === undefined) delete out[k];
+  });
+  return out;
+}
+async function gh(path, opts = {}){
+  const r = await fetch('https://api.github.com' + path, Object.assign({ headers: {
+    'Authorization': `Bearer ${syncCfg().token}`, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' } }, opts));
+  if (!r.ok){
+    const why = { 401: 'token is invalid or expired', 403: 'token lacks Gists permission', 404: 'not found (token may lack Gists permission)' }[r.status] || 'request failed';
+    const e = new Error(`GitHub ${r.status}: ${why}`); e.status = r.status; throw e;
+  }
+  return r.status === 204 ? null : r.json();
+}
+async function gistFind(){
+  for (let page = 1; page <= 5; page++){
+    const list = await gh(`/gists?per_page=100&page=${page}`);
+    const g = list.find(x => x.description === SYNC_DESC && x.files && x.files[SYNC_FILE]); if (g) return g.id;
+    if (list.length < 100) break;
+  }
+  return null;
+}
+async function gistRead(id){
+  const g = await gh(`/gists/${id}`), f = g.files && g.files[SYNC_FILE]; if (!f) return null;
+  const txt = f.truncated ? await (await fetch(f.raw_url)).text() : f.content;
+  return JSON.parse(txt || '{}');
+}
+const gistBody = payload => JSON.stringify({ files: { [SYNC_FILE]: { content: JSON.stringify(payload) } } });
+async function gistWrite(id, payload){ return gh(`/gists/${id}`, { method: 'PATCH', body: gistBody(payload) }); }
+async function gistCreate(payload){ const g = await gh('/gists', { method: 'POST', body: JSON.stringify(Object.assign(JSON.parse(gistBody(payload)), { description: SYNC_DESC, public: false })) }); return g.id; }
+
+function setSyncStatus(msg){
+  const c = syncCfg(), el = $('syncStatus'), badge = $('syncBadge');
+  const on = !!c.token;
+  $('syncConnect').classList.toggle('hidden', on); $('syncActions').classList.toggle('hidden', !on);
+  const when = c.lastSync ? new Date(c.lastSync).toLocaleString([], { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : 'never';
+  el.innerHTML = msg ? esc(msg) : on ? `<span class="ok">Connected.</span> Last synced: <b>${esc(when)}</b>. Changes upload a few seconds after you make them, and download when you open or return to the page.`
+    : '<span class="warn">Not connected.</span> Everything you enter is saved only in this browser on this device.';
+  badge.textContent = on ? (msg && msg.startsWith('Sync failed') ? '· sync error' : '· on') : '· off';
+  badge.className = on && !(msg && msg.startsWith('Sync failed')) ? 'ok' : 'warn';
+}
+function scheduleSync(){ if (!syncCfg().token) return; clearTimeout(Sync.timer); Sync.timer = setTimeout(async () => { if (await syncNow()) renderLog(); }, 2500); }
+async function syncNow(){
+  const c = syncCfg(); if (!c.token) return false;
+  if (Sync.busy){ scheduleSync(); return false; }
+  Sync.busy = true; setSyncStatus('Syncing…');
+  const D = takeDirty(), before = JSON.stringify(syncSnapshot());
+  try {
+    let id = c.gistId || await gistFind(), remote = null;
+    if (id){
+      try { const pay = await gistRead(id); remote = pay && pay.data ? pay.data : null; }
+      catch(e){ if (e.status === 404){ id = null; } else throw e; }
+    }
+    const first = !c.lastSync;
+    const merged = remote ? syncMerge(syncSnapshot(), remote, first, D) : syncSnapshot();
+    const payload = { app: 'wr-yards-model', v: 1, updated: new Date().toISOString(), data: merged };
+    if (!id) id = await gistCreate(payload);
+    else if (!remote || JSON.stringify(merged) !== JSON.stringify(remote)) await gistWrite(id, payload);
+    // anything typed while we were talking to GitHub wins over what we just merged
+    const live = { keys: Sync.dirty, mem: Sync.dirtyMem, log: Sync.dirtyLog, del: Sync.delLog };
+    syncApply(syncMerge(syncSnapshot(), merged, false, live));
+    syncCfgSet({ gistId: id, lastSync: Date.now() });
+    if (hasDirty(live)) scheduleSync();
+    setSyncStatus();
+    const changed = JSON.stringify(syncSnapshot()) !== before;
+    if (changed) Sync.pendingRefresh = true;     // other views redraw next time you return to the page
+    return changed;
+  } catch(e){
+    restoreDirty(D); setSyncStatus('Sync failed: ' + e.message + '. Your data is still saved on this device.');
+    return false;
+  } finally { Sync.busy = false; }
+}
+function refreshAfterSync(){
+  Sync.pendingRefresh = false;
+  plRefresh();
+  renderLog();
+  if (!$('viewSlate').classList.contains('hidden')){ renderSlate(); sortSlate(); }
+  else { loadInputs(); setLineMode(lineMode, false); calc(); }
+}
+function plRefresh(){ lineMode = store.get(K.lineMode) === 'own' ? 'own' : 'auto'; slTeams = new Set(store.get(K.slTeams) || []); if (DATA) buildPicker(); }
+async function syncConnect(){
+  const tok = $('syncToken').value.trim(); if (!tok){ setSyncStatus('Paste your GitHub token first.'); return; }
+  syncCfgSet({ token: tok, gistId: null, lastSync: null });
+  try { await gh('/gists?per_page=1'); }
+  catch(e){ syncCfgSet({ token: null }); setSyncStatus('Could not connect: ' + e.message + '.'); return; }
+  $('syncToken').value = '';
+  if (await syncNow()) refreshAfterSync();
+}
+document.addEventListener('visibilitychange', async () => {
+  if (!syncCfg().token) return;
+  if (document.visibilityState === 'visible'){ const ch = await syncNow(); if (ch || Sync.pendingRefresh) refreshAfterSync(); }
+  else if (hasDirty({ keys: Sync.dirty, mem: Sync.dirtyMem, log: Sync.dirtyLog, del: Sync.delLog })) syncNow();
+});
+$('syncConnectBtn').onclick = syncConnect;
+$('syncNowBtn').onclick = async () => { const ch = await syncNow(); if (ch || Sync.pendingRefresh) refreshAfterSync(); };
+$('syncOffBtn').onclick = () => { syncCfgSet({ token: null, gistId: null, lastSync: null }); setSyncStatus(); };
 
 // ====================================================================================
 // INIT
@@ -1446,6 +1713,8 @@ $('slExport').onclick = exportSlate;
   DATA = await loadData();
   if (DATA && DATA.fits) FITS = DATA.fits;
   renderStatus();
+  setSyncStatus();
+  if (syncCfg().token){ await Promise.race([syncNow(), new Promise(r => setTimeout(r, 6000))]); plRefresh(); }
   if (DATA) buildPicker();
   loadInputs(); setLineMode(lineMode, false); calc(); renderLog();
 })();
