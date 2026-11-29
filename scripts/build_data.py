@@ -229,6 +229,54 @@ def fit_wind(g):
     return out
 
 
+def season_aggregates(ps_, ts_, season_):
+    """Per-player regular-season WR/TE aggregates for one season (games, YPG, target share %, aDOT, last team)."""
+    tt = ts_.filter((pl.col("season") == season_) & (pl.col("season_type") == "REG")).select(["game_id", "team", pl.col("targets").alias("tt")])
+    d = (ps_.filter((pl.col("season") == season_) & (pl.col("season_type") == "REG"))
+         .join(tt, on=["game_id", "team"], how="left").sort("week")
+         .group_by("player_id").agg([
+             pl.len().alias("g"), pl.col("receiving_yards").fill_null(0).mean().alias("ypg"),
+             pl.col("targets").fill_null(0).sum().alias("t"), pl.col("tt").fill_null(0).sum().alias("tt"),
+             pl.col("receiving_air_yards").fill_null(0).sum().alias("ay"), pl.col("team").last().alias("team"),
+             pl.col("position").last().alias("pos"), pl.col("player_display_name").last().alias("name")]))
+    return {x["player_id"]: x for x in d.iter_rows(named=True)}
+
+
+def fit_prior_weight(hist_ps, hist_ts):
+    """How many current-season games last season's YPG / target share is worth (k in (n*cur + k*prev)/(n + k)).
+    Fitted separately for players who stayed vs. changed teams."""
+    tt = hist_ts.filter(pl.col("season_type") == "REG").select(["game_id", "team", pl.col("targets").alias("tt")])
+    d = (hist_ps.filter(pl.col("position").is_in(["WR", "TE"]) & (pl.col("season_type") == "REG"))
+         .join(tt, on=["game_id", "team"], how="left")
+         .with_columns([pl.col("receiving_yards").fill_null(0).cast(pl.Float64).alias("y"),
+                        pl.col("targets").fill_null(0).cast(pl.Float64).alias("t"), pl.col("tt").fill_null(0).cast(pl.Float64)]))
+    prev = (d.group_by(["player_id", "season"]).agg([pl.len().alias("pg"), pl.col("y").mean().alias("py"),
+              (pl.col("t").sum() / pl.col("tt").sum()).alias("pts"), pl.col("team").last().alias("pteam")])
+            .filter(pl.col("pg") >= 6).with_columns((pl.col("season") + 1).alias("season")))
+    cur = (d.sort(["player_id", "season", "week"]).with_columns([
+              pl.col("y").cum_sum().shift(1).over(["player_id", "season"]).fill_null(0).alias("cy"),
+              pl.col("t").cum_sum().shift(1).over(["player_id", "season"]).fill_null(0).alias("ct"),
+              pl.col("tt").cum_sum().shift(1).over(["player_id", "season"]).fill_null(0).alias("ctt"),
+              pl.col("y").cum_count().shift(1).over(["player_id", "season"]).fill_null(0).alias("n")])
+           .join(prev, on=["player_id", "season"], how="inner")
+           .with_columns((pl.col("team") != pl.col("pteam")).alias("moved")).filter(pl.col("tt") > 0))
+    out = {"ypg": {}, "ts": {}}
+    for moved in (False, True):
+        sub = cur.filter(pl.col("moved") == moved)
+        n = sub["n"].to_numpy().astype(float)
+        for kind in ("ypg", "ts"):
+            if kind == "ypg":
+                cm = np.where(n > 0, sub["cy"].to_numpy() / np.maximum(n, 1), 0); pv = sub["py"].to_numpy(); act = sub["y"].to_numpy(); w = None
+            else:
+                ctt = sub["ctt"].to_numpy(); cm = np.where(ctt > 0, sub["ct"].to_numpy() / np.maximum(ctt, 1), 0)
+                pv = sub["pts"].to_numpy(); act = sub["t"].to_numpy() / sub["tt"].to_numpy(); w = sub["tt"].to_numpy()
+            best = min(((k, np.average((act - (n * cm + k * pv) / (n + k)) ** 2, weights=w)) for k in np.arange(0.5, 30.01, 0.5)), key=lambda x: x[1])
+            out[kind]["moved" if moved else "same"] = float(best[0])
+        log(f"prior weight ({'changed team' if moved else 'same team'}): YPG k={out['ypg']['moved' if moved else 'same']} games, "
+            f"TS k={out['ts']['moved' if moved else 'same']} games (n={sub.height})")
+    return out
+
+
 def fit_qb_prior(hist_ps):
     """Aggregate Y/A of QB-seasons with 20-199 attempts (i.e., backups / spot starters)."""
     q = (hist_ps.filter(pl.col("position") == "QB")
@@ -368,6 +416,20 @@ def main():
                         .otherwise(pl.col("home_team")).alias("opp"))
           .with_columns([pl.col(c).fill_null(0) for c in ["targets", "receiving_yards", "receiving_air_yards", "team_tgt", "team_db"]])
           .sort(["player_id", "week"]))
+    # ---- historical data (fits + last season's stats for small current samples)
+    hist_seasons = list(range(FIT_START, season))
+    hist_ps = nfl.load_player_stats(hist_seasons)
+    hist_ts = nfl.load_team_stats(hist_seasons)
+    hist_sched = nfl.load_schedules(hist_seasons)
+    prev_stats = season_aggregates(hist_ps, hist_ts, season - 1)
+
+    def prev_block(pid, team_now):
+        x = prev_stats.get(pid)
+        if not x or x["g"] < 4:
+            return None
+        return {"g": x["g"], "ypg": r(x["ypg"], 1), "ts": r(x["t"] / x["tt"] * 100 if x["tt"] else 0, 1),
+                "adot": r(x["ay"] / x["t"], 1) if x["t"] >= 10 else None, "team": x["team"], "moved": x["team"] != team_now}
+
     meta = (ps.sort("week").group_by("player_id").agg([pl.col("player_display_name").last(), pl.col("position").last(),
                                                        pl.col("targets").fill_null(0).sum().alias("tot_tgt")]))
     meta = {m["player_id"]: m for m in meta.iter_rows(named=True)
@@ -384,23 +446,54 @@ def main():
             "name": m["player_display_name"], "pos": m["position"], "team": last["team"],
             "g": grp.height, "ypg": r(grp["receiving_yards"].mean(), 1), "l4ypg": r(l4["receiving_yards"].mean(), 1),
             "ts": r(tg / ttg * 100 if ttg else 0, 1), "l4ts": r(l4tg / l4ttg * 100 if l4ttg else 0, 1),
-            "tgtPg": r(tg / grp.height, 1), "adot": r(grp["receiving_air_yards"].sum() / tg, 1) if tg >= 5 else None,
+            "tgtPg": r(tg / grp.height, 1), "adot": r(grp["receiving_air_yards"].sum() / tg, 1) if tg >= 5 else None, "tgt": int(tg),
             "teamDb": int(grp["team_db"].sum()), "status": status.get(pid),
             "missed": 0, "missedL4": 0,
             "log": [[int(x["week"]), x["opp"], int(x["targets"]), int(x["receiving_yards"])]
                     for x in grp.tail(6).iter_rows(named=True)],
         }
+        p["prev"] = prev_block(pid, p["team"])
+        pa = p["prev"]["adot"] if p["prev"] else None
+        if pa is not None:   # aDOT: blend with last season, last season worth 20 targets
+            ca = grp["receiving_air_yards"].sum() / tg if tg else pa
+            p["adot"] = r((tg * ca + 20 * pa) / (tg + 20), 1)
         tw = team_weeks.get(p["team"], [])
         mine = set(grp.filter(pl.col("team") == p["team"])["week"].to_list())
         p["missed"] = sum(1 for w in tw if w not in mine) if mine else 0
         p["missedL4"] = sum(1 for w in tw[-4:] if w not in mine) if mine else 0
         players[pid] = p
-        if tg > 0 and p["team"] in teams:
+
+    # ---- rostered WR/TEs with no games yet this season (IR all year, week 1, etc.): use last season
+    try:
+        rr = nfl.load_rosters(season)
+        if "week" in rr.columns:
+            rr = rr.sort("week").group_by("gsis_id").agg(pl.all().last())
+        added = 0
+        for x in rr.filter(pl.col("position").is_in(["WR", "TE"]) & pl.col("status").is_in(["ACT", "RES"])).iter_rows(named=True):
+            pid, tm = x["gsis_id"], x["team"]
+            if not pid or pid in players or tm not in teams:
+                continue
+            pv = prev_block(pid, tm)
+            if not pv:
+                continue
+            tgn = teams[tm]["g"]
+            players[pid] = {"name": x["full_name"], "pos": x["position"], "team": tm, "g": 0, "ypg": None, "l4ypg": None,
+                            "ts": None, "l4ts": None, "tgtPg": None, "adot": pv["adot"], "tgt": 0, "teamDb": 0,
+                            "status": status.get(pid), "missed": tgn, "missedL4": min(4, tgn), "log": [], "prev": pv}
+            added += 1
+        log(f"players with no {season} games added from last season: {added}")
+    except Exception as e:
+        log("roster add-back skipped:", e)
+
+    # ---- pass catchers per team (current targets, or last season's share for players yet to play)
+    for pid, p in players.items():
+        if p["team"] in teams and ((p.get("tgt") or 0) > 0 or (p["g"] == 0 and p.get("prev"))):
+            pv = p.get("prev") or {}
             teams[p["team"]]["catchers"].append(
                 {"id": pid, "name": p["name"], "pos": p["pos"], "ts": p["ts"], "l4ts": p["l4ts"], "status": p["status"],
-                 "missed": p["missed"], "missedL4": p["missedL4"]})
+                 "missed": p["missed"], "missedL4": p["missedL4"], "g": p["g"], "prevTs": pv.get("ts"), "moved": pv.get("moved", False)})
     for t in teams.values():
-        t["catchers"] = sorted(t.get("catchers", []), key=lambda c: -c["ts"])[:12]
+        t["catchers"] = sorted(t.get("catchers", []), key=lambda c: -((c["ts"] if c["g"] else c["prevTs"]) or 0))[:14]
     log(f"players: {len(players)}")
 
     # ---- defensive starters (CB/S) with injury status (#10)
@@ -418,16 +511,12 @@ def main():
                             "missed": max(0, team_games_n.get(t, x["gp"]) - x["gp"]),
                             "status": status.get(pfr2gsis.get(x["pfr_player_id"]))} for x in rows.iter_rows(named=True)]
 
-    # ---- historical data for fits
-    hist_seasons = list(range(FIT_START, season))
-    hist_ps = nfl.load_player_stats(hist_seasons)
-    hist_ts = nfl.load_team_stats(hist_seasons)
-    hist_sched = nfl.load_schedules(hist_seasons)
+    # ---- model fits
     g = team_games(hist_ts, hist_sched)
     qb_prior = fit_qb_prior(hist_ps)
     hist_snaps = nfl.load_snap_counts(hist_seasons)
     fits = {"dist": fit_distribution(hist_ps), "passAtt": fit_pass_attempts(g), "wind": fit_wind(g),
-            "qbPrior": qb_prior, "defWeight": fit_def_weight(hist_ts), "dbInj": fit_db_injuries(hist_snaps, hist_ts),
+            "qbPrior": qb_prior, "defWeight": fit_def_weight(hist_ts), "priorK": fit_prior_weight(hist_ps, hist_ts), "dbInj": fit_db_injuries(hist_snaps, hist_ts),
             "seasons": f"{FIT_START}-{season - 1}"}
     if os.path.exists(STATIC_FITS):   # coverage-split shrinkage (#3), fitted once by fit_split_reliability.py
         fits.update(json.load(open(STATIC_FITS)))
