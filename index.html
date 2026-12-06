@@ -148,6 +148,13 @@
         <input id="wLegacy" type="range" min="0" max="100" step="5" value="25">
         <div class="sub"><b><span id="wLegacyVal">25</span>%</b></div>
         <span class="hint">Better: enter routes (or at least total routes) and the model sets this for you.</span></div>
+      <div><label for="covSumMode">When coverage rates don't add up to 100%</label>
+        <select id="covSumMode">
+          <option value="scale" selected>Stretch them to 100%, keeping the split (recommended)</option>
+          <option value="asis">Use them as entered; unclassified plays count at his overall YPRR</option>
+        </select>
+        <span class="hint">Not every play is charted as Man/Zone or 1-Hi/2-Hi. Example: Man 30 + Zone 55 = 85%. "Stretch" treats it as 35.3% man / 64.7% zone.
+          "As entered" keeps 30% / 55% and counts the other 15% as a normal play for him, which slightly softens the coverage effect.</span></div>
       <div><label for="edgeThresh">Warn me when the fair line and the book's line differ by more than (%):</label>
         <input id="edgeThresh" type="number" step="1" min="1" value="20">
         <span class="hint">A gap this big usually means a typo or news the sportsbook already knows.</span></div>
@@ -189,7 +196,7 @@
       <button type="button" data-mode="detailed">Cover 0–6</button>
     </div>
     <span class="hint" style="margin-bottom:10px"><b>Both</b> uses man/zone and single/two-high together. Each view's effect is weighted by how far this defense is from league average on it, measured in standard deviations.
-      Enter one rate per pair and the other auto-fills (zone = 100 − man).
+      Enter both rates of each pair as your data shows them. They don't need to add up to 100% (see Settings, "When coverage rates don't add up to 100%"). If you leave one side blank, it auto-fills as 100 minus the other.
       <b>Routes vs. each coverage are optional:</b> leave them blank and the model estimates them as total routes × the league coverage mix (shown in grey as ~number).
       It uses your own entered defenses' average once you've entered 16+ this week.
       Coverage rates are remembered per opponent each week, and splits/routes per player.</span>
@@ -425,9 +432,9 @@ const STADIUMS = {
 };
 const FIELDS = ['player','team','opp','week','yprrAll','routesTotal','teamDb','ypg','l4ypg','seasonTS','l4TS','adot','projTS',
   'attAvg','dbPg','teamG','total','spread','projAtt','oppYPA','lgYPA','oppG','incYA','qbYA','wind','line','overOdds','underOdds',
-  'myBook','seasonW','rw','kMult','wLegacy','edgeThresh','precipPct','gp','prevYpg','prevTS'];
+  'myBook','seasonW','rw','kMult','wLegacy','edgeThresh','precipPct','gp','prevYpg','prevTS','covSumMode'];
 const CHECKS = ['indoor','precip','moved'];
-const DEFAULTS = { seasonW:60, rw:50, kMult:1, wLegacy:25, edgeThresh:20, precipPct:5 };
+const DEFAULTS = { seasonW:60, rw:50, kMult:1, wLegacy:25, edgeThresh:20, precipPct:5, covSumMode:'scale' };
 const K = { inputs:'wrModel.inputs.v3', oldInputs:'wrModel.inputs.v2', log:'wrModel.log.v2', oldLog:'wrModel.log.v1',
   mem:'wrModel.covmem.v1', book:'wrModel.book', lineMode:'wrModel.lineMode', slate:'wrModel.slate.v1', slTeams:'wrModel.slTeams', plist:'wrModel.plist.v1', sync:'wrModel.sync.cfg' };
 const SYNC_KEYS = [K.inputs, K.log, K.mem, K.book, K.lineMode, K.slTeams, K.plist];
@@ -458,7 +465,7 @@ const wxCache = {};
 // ====================================================================================
 const setting = id => num(id) ?? DEFAULTS[id];
 function settings(){ return { ws: setting('seasonW')/100, rw: setting('rw')/100, kMult: setting('kMult'), wLegacy: setting('wLegacy')/100,
-  edgeThresh: setting('edgeThresh')/100, precipF: 1 - setting('precipPct')/100 }; }
+  edgeThresh: setting('edgeThresh')/100, precipF: 1 - setting('precipPct')/100, covSum: $('covSumMode').value === 'asis' ? 'asis' : 'scale' }; }
 function kList(m, mult){
   const ss = FITS && FITS.splitShrink, fb = { man:608, zone:773, single:2044, two:2552 };
   return SHRINK_KEYS[m].map(key => ((key && ss && ss[key] && ss[key].k) || (key && fb[key]) || NOSIG_K) * mult);
@@ -528,14 +535,15 @@ const pctTxt = v => v == null ? '—' : f1(v) + '%';
 
 // ---------- coverage helpers ----------
 // Two-option pairs: fill the blank side with 100 − the entered side.
-function fillRates(r){
+function fillRates(r, sumMode){
   const a = r.map(v => v == null ? null : Math.max(0, v));
-  if (a.length === 2){
+  if (a.length === 2 && (sumMode || settingsCovSum()) !== 'asis'){
     if (a[0] != null && a[1] == null && a[0] <= 100) a[1] = 100 - a[0];
     else if (a[1] != null && a[0] == null && a[1] <= 100) a[0] = 100 - a[1];
   }
   return a.map(v => v ?? 0);
 }
+function settingsCovSum(){ const el = $('covSumMode'); return el && el.value === 'asis' ? 'asis' : 'scale'; }
 function normRates(r){ const a = fillRates(r), s = a.reduce((x,y) => x+y, 0); return s > 0 ? a.map(v => v/s) : null; }
 // Two-option pairs: routes vs the other split = total routes − routes vs the entered split.
 function fillRoutes(rb, yp, total){
@@ -559,10 +567,13 @@ function leagueRate(dim){
 }
 // One coverage dimension: shrunk matchup factor + how unusual this defense is on it.
 function covDim(D, I, S){
-  const p = normRates(D.rates); if (!p) return null;
+  const filled = fillRates(D.rates, S.covSum), tot = filled.reduce((a,b) => a+b, 0); if (!(tot > 0)) return null;
+  const pScaled = filled.map(v => v/tot);
+  // "as entered": keep the entered shares; the unclassified remainder counts at his overall YPRR
+  const p = S.covSum === 'asis' && tot < 100 ? filled.map(v => v/100) : pScaled, rest = 1 - p.reduce((a,b) => a+b, 0);
   const ks = kList(D.dim, S.kMult), sh = covShares(D.dim);
   const y = D.yprrs.map(v => v == null ? I.yprrAll : v), given = D.yprrs.map(v => v != null);
-  const rawY = p.reduce((a,pi,i) => a + pi*y[i], 0), rb = fillRoutes(D.routesBy, D.yprrs, I.routesTotal);
+  const rawY = p.reduce((a,pi,i) => a + pi*y[i], 0) + rest*I.yprrAll, rb = fillRoutes(D.routesBy, D.yprrs, I.routesTotal);
   let method, res;
   if (!given.some(Boolean)) method = 'none';
   else if (D.yprrs.every((v,i) => v == null || rb[i] > 0)) method = 'routes';
@@ -573,10 +584,11 @@ function covDim(D, I, S){
   else {
     const rts = method === 'routes' ? rb.map(r => r || 0) : sh.map(x => I.routesTotal*x);
     const rows = y.map((yi,i) => { const n = given[i] ? rts[i] : 0, wt = n/(n + ks[i]); return { wt, n, adj: wt*yi + (1-wt)*I.yprrAll }; });
-    res = { f: p.reduce((a,pi,i) => a + pi*rows[i].adj, 0) / I.yprrAll, rows };
+    res = { f: (p.reduce((a,pi,i) => a + pi*rows[i].adj, 0) + rest*I.yprrAll) / I.yprrAll, rows };
   }
-  const lr = D.dim === 'detailed' ? null : leagueRate(D.dim), z = lr ? (p[0] - lr.mean) / lr.sd : null;
-  return Object.assign(res, { dim: D.dim, raw: rawY/I.yprrAll, method, share: p[0], league: lr, z });
+  // how unusual the defense is always uses the stretched split (league averages exclude unclassified plays too)
+  const lr = D.dim === 'detailed' ? null : leagueRate(D.dim), z = lr ? (pScaled[0] - lr.mean) / lr.sd : null;
+  return Object.assign(res, { dim: D.dim, raw: rawY/I.yprrAll, method, share: pScaled[0], league: lr, z, tot, rest });
 }
 
 // ====================================================================================
@@ -1035,9 +1047,14 @@ function calc(){
   sumEl.innerHTML = I.dims.map(D => {
     const entered = D.rates.filter(v => v != null);
     if (!entered.length) return `<span class="bad">${DIM_LABEL[D.dim]}: enter rates</span>`;
-    const tot = fillRates(D.rates).reduce((x,y) => x+y, 0), ok = Math.abs(tot-100) <= 0.5;
-    const auto = D.rates.length === 2 && entered.length === 1 ? ' (other side auto-filled)' : '';
-    return `<span class="${ok ? 'ok' : 'warn'}">${DIM_LABEL[D.dim]}: ${f1(tot)}%${ok ? ' ✓' : ', scaled to 100%'}${auto}</span>`;
+    const mode_ = settings().covSum, a = fillRates(D.rates, mode_), tot = a.reduce((x,y) => x+y, 0), ok = Math.abs(tot-100) <= 0.5;
+    const auto = D.rates.length === 2 && entered.length === 1 && mode_ !== 'asis' ? ' (other side auto-filled)' : '';
+    const lbl = COVERAGES[D.dim].map((c, i) => `${c.split(' ')[0]} ${f1(a[i] / tot * 100)}%`).join(' / ');
+    if (ok || !(tot > 0)) return `<span class="ok">${DIM_LABEL[D.dim]}: ${f1(tot)}% ✓${auto}</span>`;
+    if (tot > 100) return `<span class="warn">${DIM_LABEL[D.dim]}: ${f1(tot)}%, over 100%, scaled down to ${lbl}</span>`;
+    return mode_ === 'asis'
+      ? `<span class="ok">${DIM_LABEL[D.dim]}: ${f1(tot)}% classified, used as entered; the other ${f1(100 - tot)}% counts at his overall YPRR</span>`
+      : `<span class="ok">${DIM_LABEL[D.dim]}: ${f1(tot)}% classified, stretched to ${lbl}</span>`;
   }).join(' · ');
   const dw = defWeight(I.oppG);
   $('defHint').textContent = `Carry-over weight for a defense with ${I.oppG ?? '?'} games: ${Math.round(dw*100)}% (fitted).`;
@@ -1262,7 +1279,7 @@ function renderSlate(){
     defTeams.map(tm => `<tr><td><b>${esc(tm)}</b></td>` + dims.map(dim => { const r = getRates(wk, tm, dim) || [], tot = fillRates(COVERAGES[dim].map((_,i) => pnum(r[i]))).reduce((a,b) => a+b, 0);
       return COVERAGES[dim].map((_,i) => `<td class="num${i === 0 ? ' grp' : ''}"><input class="d-rate" data-team="${esc(tm)}" data-dim="${dim}" data-i="${i}" type="number" step="0.1" value="${esc(r[i] ?? '')}"></td>`).join('') +
         `<td class="num" id="dtot-${esc(tm)}-${dim}">${tot ? f1(tot) + '%' : '—'}</td>`; }).join('') + '</tr>').join('') + '</tbody>';
-  $('defCard').querySelector('summary').textContent = `Defense coverage rates (${defTeams.length} defenses facing your selected teams; one side of each pair is enough)`;
+  $('defCard').querySelector('summary').textContent = `Defense coverage rates (${defTeams.length} defenses facing your selected teams). Enter both sides of each pair if your data doesn't add up to 100%.`;
   renderCtx();
   // players
   slRows = slateList();
@@ -1339,7 +1356,7 @@ function slateInput(t){
     const tm = t.dataset.team, dim = t.dataset.dim, wk = wkKey();
     const r = [...document.querySelectorAll(`.d-rate[data-team="${tm}"][data-dim="${dim}"]`)].map(e => e.value);
     memSet(covKey(wk, tm, dim), r.some(v => v !== '') ? r : null);
-    const tot = fillRates(r.map(pnum)).reduce((a,b) => a+b, 0); $(`dtot-${tm}-${dim}`).textContent = tot ? f1(tot) + '%' : '—';
+    const tot = fillRates(r.map(pnum)).reduce((a,b) => a+b, 0); $(`dtot-${tm}-${dim}`).textContent = tot ? f1(tot) + '%' + (Math.abs(tot - 100) > 0.5 && tot < 100 ? (settings().covSum === 'asis' ? ' (as entered)' : ' → 100%') : '') : '—';
     slRows.filter(id => oppOf(gameFor(DATA.players[id].team), DATA.players[id].team) === tm).forEach(computeRow);
     slateSummary(); return;
   }
@@ -1442,7 +1459,7 @@ function exportLog(){
 const ATT_INPUTS = new Set(['attAvg','teamG','total','spread']), TS_INPUTS = new Set(['seasonTS','l4TS','gp','prevTS']);
 const OWN_INPUTS = new Set(['line','overOdds','underOdds','myBook']);
 const PLAYER_OVR = new Set(['ypg','l4ypg','adot','projTS']);
-const SETTINGS_INPUTS = new Set(['seasonW','rw','kMult','wLegacy','edgeThresh','precipPct']);
+const SETTINGS_INPUTS = new Set(['seasonW','rw','kMult','wLegacy','edgeThresh','precipPct','covSumMode']);
 const inSlate = el => !!el.closest('#viewSlate');
 const curPlayer = () => curId && DATA ? DATA.players[curId] : null;
 const curGame = () => { const p = curPlayer(); return p ? gameFor(p.team) : null; };

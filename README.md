@@ -40,6 +40,12 @@ Fair line, P(Over) = historical outcome distribution by mean AND player type (aD
 3. Once you've entered 16+ defenses for the week, their average becomes the league baseline.
 4. Enter one side of each pair and the other fills in (zone = 100 − man). With total routes plus routes vs. one split, the other split's routes fill in too.
 
+**Rates that don't add up to 100%:** FTN doesn't classify every play, so Man + Zone (or 1-Hi + 2-Hi) can total less than 100%. A setting controls what happens:
+- **Stretch to 100% (default):** keeps the split. Man 30 + Zone 55 becomes 35.3% / 64.7%.
+- **Use as entered:** keeps 30% / 55%; the unclassified 15% counts at his overall YPRR, which slightly softens the coverage effect.
+
+How unusual a defense is (for the "Both" blend) always uses the stretched split, because league averages exclude unclassified plays too. Enter both sides of each pair. A blank side auto-fills as 100 minus the other only in Stretch mode.
+
 **Coverage weighting rule** (applies within each view):
 1. If you entered routes for each split, those routes are used.
 2. If you only entered total routes (the usual case), routes vs. each coverage = total routes × the league coverage mix. The estimates show in grey (~number) in the routes boxes.
