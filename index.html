@@ -7,11 +7,11 @@
 <style>
   :root{
     --bg:#f5f6f8; --card:#ffffff; --text:#1b1f24; --muted:#5f6b7a; --border:#dde2e8;
-    --accent:#1f6feb; --good:#1a7f37; --bad:#cf222e; --warn:#9a6700; --input:#ffffff; --warnbg:#fff8e1; --rowhi:#eef4ff;
+    --accent:#1f6feb; --good:#1a7f37; --bad:#cf222e; --warn:#9a6700; --input:#ffffff; --warnbg:#fff8e1; --rowhi:#eef4ff; --leanbg:#f7f8fa;
   }
   @media (prefers-color-scheme: dark){
     :root{ --bg:#0f1216; --card:#171b21; --text:#e6e9ee; --muted:#9aa4b2; --border:#2a313b;
-           --accent:#4c8dff; --good:#3fb950; --bad:#f85149; --warn:#d29922; --input:#0f1216; --warnbg:#2b2210; --rowhi:#16233a; }
+           --accent:#4c8dff; --good:#3fb950; --bad:#f85149; --warn:#d29922; --input:#0f1216; --warnbg:#2b2210; --rowhi:#16233a; --leanbg:#1b1f26; }
   }
   *{box-sizing:border-box}
   body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
@@ -63,7 +63,9 @@
   .banner{margin-top:10px;padding:9px 11px;border-radius:8px;font-size:.86rem;border:1px solid var(--border)}
   .banner.flag{background:var(--warnbg);border-color:var(--warn)}
   .rec{margin-top:10px;padding:10px;border-radius:8px;border:2px solid var(--border);font-size:.95rem}
-  .rec.pos{border-color:var(--good)}
+  .rec.pos{border-color:var(--good)} .rec.lean{border-color:var(--warn);border-style:dashed}
+  .tier{display:inline-block;font-size:.7rem;font-weight:800;padding:1px 7px;border-radius:9px;letter-spacing:.03em}
+  .tier.play{background:var(--good);color:#fff} .tier.lean{border:1px solid var(--warn);color:var(--warn)}
   .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
   .scroll{overflow-x:auto}
   .log-wrap input{width:70px;padding:4px 6px}
@@ -82,7 +84,7 @@
   #slateTable td,#slateTable th{white-space:nowrap}
   #slateTable th.sort{cursor:pointer}
   #slateTable th.sort:hover{color:var(--accent)}
-  #slateTable tr.pos td{background:var(--rowhi)}
+  #slateTable tr.pos td{background:var(--rowhi)} #slateTable tr.lean td{background:var(--leanbg)}
   .grp{border-left:2px solid var(--border)}
   .inline{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
   .inline > div{min-width:150px}
@@ -133,9 +135,9 @@
         <div class="sub"><b><span id="seasonWVal">60</span>%</b> full season · <b><span id="recentWVal">40</span>%</b> last 4 games</div>
         <span class="hint">Slide toward "last 4 games" when a player's role has clearly changed (new starter, teammate traded or hurt). Slide toward "full season" for steadier numbers.</span></div>
       <div><label for="rw">Mix of the two projection methods</label>
-        <input id="rw" type="range" min="0" max="100" step="5" value="50">
-        <div class="sub"><b><span id="rwVal">50</span>%</b> routes-based · <b><span id="rwVal2">50</span>%</b> per-game-based</div>
-        <span class="hint">The routes-based method only runs when you enter a player's total routes. 50/50 is a sensible default.</span></div>
+        <input id="rw" type="range" min="0" max="100" step="5" value="25">
+        <div class="sub"><b><span id="rwVal">25</span>%</b> routes-based · <b><span id="rwVal2">75</span>%</b> per-game-based</div>
+        <span class="hint">The routes-based method only runs when you enter a player's total routes. In your log, 25% routes-based predicted best.</span></div>
       <div><label for="kMult">How much to trust coverage splits (man/zone, etc.)</label>
         <select id="kMult">
           <option value="2">Trust them less</option>
@@ -148,6 +150,16 @@
         <input id="wLegacy" type="range" min="0" max="100" step="5" value="25">
         <div class="sub"><b><span id="wLegacyVal">25</span>%</b></div>
         <span class="hint">Better: enter routes (or at least total routes) and the model sets this for you.</span></div>
+      <div><label for="trust">How much to trust the model vs. the sportsbook line</label>
+        <input id="trust" type="range" min="0" max="100" step="5" value="50">
+        <div class="sub"><b><span id="trustVal">50</span>%</b> model · <b><span id="trustVal2">50</span>%</b> book line</div>
+        <span class="hint">The fair line used for picks is a mix of the model's fair line and the book's line. In your Weeks 12–14 log, a 50/50 mix predicted actual yards better than either one alone. More model = more and bigger edges, but more of them wrong.</span></div>
+      <div><label for="evPlay">Call it a PLAY when the edge is at least ($ per $100):</label>
+        <input id="evPlay" type="number" step="0.5" min="0" value="7.5">
+        <span class="hint">Only Plays are highlighted. At 7.5 with a 50/50 mix, your log would have had about 9 Plays a week. Raise it for fewer, stronger picks.</span></div>
+      <div><label for="evLean">Call it a LEAN when the edge is at least ($ per $100):</label>
+        <input id="evLean" type="number" step="0.5" min="0" value="2.5">
+        <span class="hint">Leans are shown for information only. In your log they lost money, so they aren't recommended bets.</span></div>
       <div><label for="covSumMode">When coverage rates don't add up to 100%</label>
         <select id="covSumMode">
           <option value="scale" selected>Stretch them to 100%, keeping the split (recommended)</option>
@@ -155,9 +167,9 @@
         </select>
         <span class="hint">Not every play is charted as Man/Zone or 1-Hi/2-Hi. Example: Man 30 + Zone 55 = 85%. "Stretch" treats it as 35.3% man / 64.7% zone.
           "As entered" keeps 30% / 55% and counts the other 15% as a normal play for him, which slightly softens the coverage effect.</span></div>
-      <div><label for="edgeThresh">Warn me when the fair line and the book's line differ by more than (%):</label>
+      <div><label for="edgeThresh">Ask me to double-check when the model and the book disagree by more than (%):</label>
         <input id="edgeThresh" type="number" step="1" min="1" value="20">
-        <span class="hint">A gap this big usually means a typo or news the sportsbook already knows.</span></div>
+        <span class="hint">Big disagreements are worth a second look (typo? news the book knows?). They aren't a reason to pass by themselves: in your log, big disagreements actually did well.</span></div>
       <div><label for="precipPct">Rain/snow penalty (% fewer yards):</label>
         <input id="precipPct" type="number" step="1" min="0" max="50" value="5">
         <span class="hint">Only applies when "Heavy rain/snow" is checked. This is a starting guess. Adjust it after you've logged some bad-weather games.</span></div>
@@ -309,7 +321,7 @@
   <div class="sub" id="outTitle">Enter inputs to generate a projection</div>
   <div style="display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap;margin-top:4px">
     <div><div class="big" id="outYards">—</div><div class="sub">projected yards (mean)</div></div>
-    <div><div class="big" id="outFair" style="font-size:1.8rem">—</div><div class="sub">fair line (median)</div></div>
+    <div><div class="big" id="outFair" style="font-size:1.8rem">—</div><div class="sub">fair line (model + book mix)</div></div>
   </div>
   <div class="sub" id="outMethods" style="margin-top:4px"></div>
   <ul class="errors" id="outErrors"></ul>
@@ -357,7 +369,7 @@ Mean         = blend of the two · Fair line = Mean × historical median ratio</
     </div>
     <div class="info" id="slInfo"></div>
     <div class="row-actions">
-      <button type="button" class="primary" id="slSave">Save +EV bets to log</button>
+      <button type="button" class="primary" id="slSave">Save Plays &amp; Leans to log</button>
       <button type="button" id="slExport">Export slate CSV</button>
       <span class="sub" id="slMsg"></span>
     </div>
@@ -377,7 +389,7 @@ Mean         = blend of the two · Fair line = Mean × historical median ratio</
 
   <section class="card full">
     <div class="scroll"><table id="slateTable"></table></div>
-    <span class="hint">Blue rows have a positive-EV side and complete FTN data. Rows marked "No FTN" use a neutral coverage factor and no route method; enter their FTN data to rely on them.
+    <span class="hint">Blue rows are <b>Plays</b> (edge at or above your Play cutoff, with FTN data). Grey rows are Leans, for information only. Rows marked "No FTN" use a neutral coverage factor and no route method; enter their FTN data to rely on them.
       Click <b>Adjust</b> on a row to override that player's yards/game, aDOT, target share or sportsbook. Click <b>Open</b> for the full single-player breakdown.</span>
   </section>
 </main>
@@ -405,7 +417,7 @@ Mean         = blend of the two · Fair line = Mean × historical median ratio</
 (function(){
 'use strict';
 // Fallback fits used only if data/data.json can't be loaded.
-const FALLBACK_FITS = {"dist":[{"lo":0,"hi":45,"label":"<45","adLo":null,"adHi":null,"adLabel":"all types","n":6264,"q":[-0.2811,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0754,0.1239,0.1449,0.1677,0.1841,0.2003,0.2215,0.2393,0.2575,0.2756,0.2928,0.3111,0.3286,0.3491,0.3628,0.3784,0.3952,0.4094,0.4286,0.446,0.4622,0.4831,0.4988,0.5197,0.5378,0.5558,0.5712,0.5922,0.6131,0.6302,0.6512,0.6654,0.6852,0.7048,0.7232,0.7445,0.764,0.7817,0.8025,0.8289,0.8484,0.8652,0.8878,0.913,0.9363,0.9562,0.9735,0.9941,1.0179,1.0445,1.0706,1.093,1.1206,1.1499,1.1811,1.2066,1.2346,1.2609,1.2884,1.3224,1.3503,1.3859,1.4264,1.4514,1.4873,1.5259,1.5652,1.6078,1.6446,1.6798,1.7278,1.7661,1.8194,1.8859,1.9432,1.9952,2.0441,2.1061,2.1725,2.2547,2.3324,2.409,2.5255,2.6457,2.781,3.0108,3.3463,3.8124,7.0919]},{"lo":0,"hi":45,"label":"<45","adLo":-99,"adHi":8,"adLabel":"short (aDOT <8)","n":2377,"q":[-0.1512,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0531,0.1048,0.1339,0.1533,0.173,0.1884,0.2045,0.2261,0.2414,0.2575,0.2715,0.2856,0.3032,0.3182,0.3373,0.3551,0.374,0.3948,0.4097,0.427,0.4399,0.4673,0.4835,0.4969,0.5203,0.5352,0.5536,0.5697,0.5909,0.6135,0.6352,0.6516,0.6629,0.6847,0.7046,0.7211,0.7402,0.7648,0.7797,0.801,0.8187,0.8338,0.8473,0.8689,0.8909,0.9182,0.9394,0.9574,0.9763,0.9916,1.0186,1.0374,1.0623,1.0885,1.1154,1.1476,1.1755,1.1977,1.2193,1.2418,1.264,1.2918,1.3288,1.3516,1.3931,1.4241,1.4408,1.4684,1.4996,1.5387,1.5719,1.609,1.6381,1.6919,1.7248,1.7552,1.8188,1.8837,1.9354,1.9937,2.0387,2.0965,2.1634,2.243,2.336,2.3955,2.5208,2.6436,2.798,3.1526,3.5903,6.0281]},{"lo":0,"hi":45,"label":"<45","adLo":8,"adHi":12,"adLabel":"mid (aDOT 8-12)","n":2333,"q":[-0.2743,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0658,0.121,0.1491,0.1684,0.1796,0.1975,0.2128,0.2325,0.2504,0.2706,0.288,0.3081,0.3234,0.3429,0.3566,0.3677,0.3831,0.3977,0.4204,0.4426,0.4587,0.4772,0.4928,0.5144,0.5354,0.5514,0.5658,0.5875,0.6024,0.6163,0.6411,0.6546,0.6692,0.6858,0.7072,0.7263,0.7405,0.763,0.7813,0.8106,0.8351,0.8527,0.8728,0.8989,0.924,0.9382,0.9615,0.9816,1.009,1.035,1.0533,1.082,1.1049,1.1387,1.1753,1.2032,1.2223,1.2472,1.2704,1.309,1.3312,1.3673,1.4073,1.4507,1.4909,1.5319,1.5787,1.6093,1.639,1.6973,1.7236,1.7655,1.8506,1.8959,1.9471,2.0018,2.067,2.125,2.1997,2.2551,2.3228,2.4262,2.5569,2.6653,2.8241,3.1064,3.3886,3.8668,6.9206]},{"lo":0,"hi":45,"label":"<45","adLo":12,"adHi":99,"adLabel":"deep (aDOT 12+)","n":1426,"q":[-0.1812,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0397,0.0924,0.1398,0.1564,0.1892,0.2089,0.2414,0.2545,0.2753,0.3019,0.3162,0.3387,0.3543,0.3693,0.3892,0.4035,0.4174,0.4339,0.4502,0.4636,0.4738,0.4923,0.5058,0.5249,0.5427,0.565,0.5878,0.6088,0.6292,0.6522,0.6707,0.6944,0.715,0.7415,0.7597,0.7746,0.801,0.8179,0.8598,0.8804,0.8962,0.9217,0.9415,0.9647,0.9829,1.0024,1.032,1.0566,1.0934,1.1122,1.1334,1.1585,1.1852,1.2194,1.2443,1.2814,1.333,1.3673,1.3995,1.4354,1.4834,1.5142,1.5559,1.5994,1.63,1.6889,1.722,1.7564,1.8249,1.8813,1.9444,2.0105,2.0405,2.11,2.1726,2.28,2.3678,2.4232,2.5661,2.657,2.7602,2.949,3.1392,3.5305,3.9983,5.5582]},{"lo":45,"hi":70,"label":"45-70","adLo":null,"adHi":null,"adLabel":"all types","n":3543,"q":[-0.0621,0.0,0.0,0.0,0.0,0.0739,0.11,0.1344,0.1608,0.1838,0.2072,0.2332,0.2531,0.2771,0.2952,0.3164,0.3351,0.3504,0.3705,0.3851,0.4045,0.4242,0.4374,0.451,0.4696,0.4893,0.5058,0.5174,0.5347,0.5511,0.5664,0.5827,0.5999,0.6138,0.6289,0.6436,0.6571,0.672,0.6928,0.7113,0.725,0.7401,0.754,0.7689,0.784,0.8013,0.8173,0.833,0.8491,0.8679,0.883,0.8977,0.9113,0.9298,0.9481,0.9653,0.9815,1.0002,1.0181,1.0369,1.0558,1.0732,1.1009,1.1189,1.1425,1.1598,1.1767,1.2016,1.2226,1.2444,1.2627,1.2889,1.3105,1.3398,1.3663,1.3886,1.4181,1.4465,1.4786,1.5038,1.5398,1.5797,1.6059,1.6438,1.6796,1.716,1.7664,1.8051,1.841,1.8957,1.9476,2.0075,2.0674,2.1495,2.2244,2.2891,2.3915,2.4999,2.7675,3.0424,4.9864]},{"lo":45,"hi":70,"label":"45-70","adLo":-99,"adHi":8,"adLabel":"short (aDOT <8)","n":827,"q":[-0.0608,0.0,0.0486,0.0972,0.1136,0.1513,0.1792,0.1991,0.2322,0.2572,0.2785,0.2927,0.3048,0.3183,0.3411,0.3532,0.3669,0.3821,0.4052,0.4217,0.429,0.4442,0.4676,0.4871,0.4952,0.4993,0.5192,0.5341,0.551,0.561,0.5701,0.5908,0.6016,0.6115,0.6263,0.6397,0.6565,0.6848,0.6928,0.7096,0.7227,0.7384,0.753,0.7666,0.7753,0.7958,0.8127,0.8299,0.8524,0.863,0.8745,0.8872,0.9055,0.9157,0.9308,0.9417,0.9668,0.9825,1.0029,1.0344,1.0526,1.0633,1.0852,1.1019,1.119,1.1379,1.1502,1.1652,1.1986,1.2141,1.2306,1.2543,1.2741,1.2914,1.3158,1.3466,1.3735,1.4251,1.4491,1.4808,1.5064,1.5555,1.6018,1.644,1.6708,1.7218,1.7708,1.8129,1.8457,1.8917,1.9318,1.9954,2.059,2.1077,2.209,2.2688,2.3204,2.3948,2.6125,2.9327,4.1737]},{"lo":45,"hi":70,"label":"45-70","adLo":8,"adHi":12,"adLabel":"mid (aDOT 8-12)","n":1612,"q":[-0.0552,0.0,0.0,0.0,0.0361,0.0906,0.1244,0.1439,0.1648,0.1886,0.2078,0.2302,0.2521,0.2815,0.3115,0.3367,0.3517,0.3682,0.3885,0.4015,0.4188,0.4343,0.4487,0.4699,0.485,0.5023,0.5135,0.528,0.5431,0.5588,0.5765,0.5953,0.6119,0.6302,0.6411,0.6536,0.6718,0.6911,0.7039,0.7191,0.7324,0.7471,0.7583,0.7765,0.7929,0.8113,0.823,0.8323,0.849,0.8624,0.8762,0.8891,0.9101,0.9312,0.9444,0.961,0.9774,0.9906,1.0129,1.0286,1.043,1.059,1.0906,1.1157,1.1386,1.1619,1.1958,1.2139,1.2361,1.2563,1.2743,1.3003,1.3315,1.353,1.3756,1.4028,1.4214,1.4546,1.4768,1.5094,1.5416,1.5716,1.6087,1.6388,1.6683,1.7106,1.7516,1.7833,1.8183,1.8782,1.9504,1.9986,2.0476,2.1427,2.1952,2.2527,2.371,2.4497,2.7277,3.0267,3.7469]},{"lo":45,"hi":70,"label":"45-70","adLo":12,"adHi":99,"adLabel":"deep (aDOT 12+)","n":1103,"q":[-0.0325,0.0,0.0,0.0,0.0,0.0,0.0,0.0692,0.0913,0.1258,0.1498,0.1858,0.2052,0.2312,0.2564,0.2737,0.2892,0.3028,0.3257,0.3324,0.3524,0.3617,0.3861,0.4068,0.4313,0.45,0.4623,0.4762,0.4929,0.5156,0.54,0.559,0.5792,0.6011,0.6075,0.6265,0.6461,0.6572,0.67,0.6859,0.7,0.7233,0.7455,0.7621,0.7767,0.7912,0.8068,0.8277,0.8445,0.8598,0.8877,0.906,0.9261,0.9431,0.9602,0.9786,1.0047,1.0215,1.0425,1.0559,1.0766,1.0975,1.1166,1.1463,1.16,1.1834,1.194,1.2131,1.2324,1.2507,1.2652,1.284,1.3125,1.345,1.3712,1.403,1.4239,1.4576,1.4863,1.511,1.5437,1.5995,1.638,1.6566,1.687,1.7177,1.7751,1.8301,1.8676,1.9126,1.9755,2.0502,2.0964,2.1665,2.2829,2.363,2.4846,2.6629,2.8989,3.1899,5.1613]},{"lo":70,"hi":999,"label":"70+","adLo":null,"adHi":null,"adLabel":"all types","n":1681,"q":[-0.0627,0.0,0.0536,0.1148,0.1512,0.1736,0.2125,0.2484,0.2672,0.2949,0.3137,0.3312,0.3443,0.3652,0.3874,0.402,0.4133,0.4359,0.4515,0.4704,0.4849,0.5017,0.5155,0.5276,0.545,0.561,0.572,0.5889,0.6008,0.616,0.6331,0.6493,0.6621,0.6813,0.6929,0.7109,0.7196,0.7351,0.7535,0.7656,0.7812,0.7947,0.8094,0.8234,0.8351,0.8492,0.8675,0.8824,0.8939,0.9065,0.9263,0.9404,0.9537,0.9636,0.9792,0.9954,1.0072,1.0225,1.0342,1.0469,1.0609,1.0786,1.0982,1.1157,1.1318,1.1445,1.1669,1.1806,1.203,1.2219,1.2485,1.265,1.2865,1.3111,1.3378,1.3595,1.3761,1.4024,1.4188,1.4331,1.4495,1.4781,1.4912,1.5223,1.5511,1.5846,1.6215,1.6675,1.6998,1.7265,1.7688,1.825,1.8722,1.953,2.0365,2.1302,2.1974,2.2986,2.4384,2.7089,4.3106]},{"lo":70,"hi":999,"label":"70+","adLo":8,"adHi":12,"adLabel":"mid (aDOT 8-12)","n":936,"q":[-0.0302,0.0,0.0866,0.1246,0.1541,0.1828,0.2243,0.258,0.2761,0.3081,0.3216,0.3418,0.3628,0.3786,0.4014,0.4094,0.4368,0.4521,0.4649,0.4823,0.4926,0.5117,0.5233,0.5442,0.564,0.5768,0.5935,0.6097,0.6248,0.6423,0.6531,0.6684,0.682,0.6967,0.7146,0.7194,0.7353,0.7559,0.774,0.7899,0.8065,0.8159,0.8265,0.8371,0.8532,0.8759,0.8915,0.8996,0.9157,0.9316,0.9445,0.9591,0.9695,0.9805,0.9942,1.0063,1.0217,1.0298,1.0439,1.0523,1.0655,1.0796,1.0933,1.1113,1.1219,1.1345,1.1462,1.1675,1.1941,1.2201,1.2377,1.2592,1.2742,1.2926,1.3347,1.351,1.3613,1.3761,1.4056,1.4193,1.4303,1.449,1.4842,1.4927,1.5471,1.5842,1.6162,1.6541,1.6839,1.727,1.7678,1.8007,1.8474,1.9368,1.9711,2.1285,2.192,2.2827,2.3992,2.5911,3.7919]},{"lo":70,"hi":999,"label":"70+","adLo":12,"adHi":99,"adLabel":"deep (aDOT 12+)","n":510,"q":[-0.063,0.0,0.0354,0.0864,0.1313,0.1629,0.1938,0.2332,0.2666,0.2824,0.301,0.3101,0.3286,0.3375,0.3552,0.3764,0.3958,0.405,0.4164,0.4357,0.4462,0.4718,0.4991,0.5135,0.5224,0.5372,0.5481,0.5595,0.5679,0.5891,0.5996,0.6098,0.6259,0.6388,0.6471,0.6845,0.6962,0.7145,0.7254,0.7392,0.753,0.7701,0.7787,0.7878,0.805,0.8157,0.835,0.8437,0.8581,0.8714,0.8853,0.8934,0.9024,0.9246,0.9382,0.9538,0.9667,0.9857,1.0049,1.0159,1.0359,1.0478,1.0602,1.0936,1.1089,1.1396,1.1741,1.1834,1.2103,1.222,1.2505,1.2694,1.291,1.3053,1.3435,1.3797,1.4024,1.4194,1.4399,1.4527,1.4744,1.4939,1.5114,1.5444,1.5653,1.5795,1.6408,1.6972,1.7141,1.735,1.8216,1.9222,1.9596,2.051,2.133,2.1878,2.246,2.3586,2.5642,2.9297,4.332]}],"passAtt":[{"minG":0,"maxG":5,"b0":13.824,"bAvg":0.2936,"bSpread":0.0028,"bTotal":0.225,"r2":0.057,"sd":8.16,"n":768},{"minG":6,"maxG":9,"b0":9.704,"bAvg":0.4739,"bSpread":0.0631,"bTotal":0.1688,"r2":0.08,"sd":7.94,"n":1024},{"minG":10,"maxG":98,"b0":-1.071,"bAvg":0.6283,"bSpread":-0.0144,"bTotal":0.2961,"r2":0.13,"sd":7.61,"n":1694}],"wind":{"indoor":{"factor":1.023,"n":1280},"buckets":[{"lo":0,"hi":10,"label":"0-9 mph","factor":1.003,"n":1742},{"lo":10,"hi":15,"label":"10-14 mph","factor":0.971,"n":598},{"lo":15,"hi":20,"label":"15-19 mph","factor":0.941,"n":244},{"lo":20,"hi":99,"label":"20+ mph","factor":0.926,"n":62}]},"qbPrior":6.36,"defWeight":[{"minG":0,"maxG":5,"w":0.065,"n":768},{"minG":6,"maxG":9,"w":0.195,"n":1024},{"minG":10,"maxG":98,"w":0.274,"n":1692}],"priorK":{"ypg":{"same":5.0,"moved":2.5},"ts":{"same":2.0,"moved":1.5}},"dbInj":{"cb":1.012,"s":1.0034,"n":4252,"gamesMissingCB":1062,"gamesMissingS":622},"seasons":"2018-2025","splitShrink":{"man":{"r_half":0.135,"routes_per_half":94.7,"k":608,"players":244},"zone":{"r_half":0.151,"routes_per_half":137.3,"k":773,"players":244},"single":{"r_half":0.059,"routes_per_half":128.3,"k":2044,"players":233},"two":{"r_half":0.036,"routes_per_half":94.9,"k":2552,"players":233},"COVER_0":{"r_half":-0.203,"routes_per_half":11.8,"k":null,"players":90},"COVER_1":{"r_half":0.105,"routes_per_half":71.4,"k":609,"players":244},"COVER_2":{"r_half":0.066,"routes_per_half":45.3,"k":645,"players":244},"2_MAN":{"r_half":-0.02,"routes_per_half":17.5,"k":null,"players":193},"COVER_3":{"r_half":-0.035,"routes_per_half":46.4,"k":null,"players":244},"COVER_4":{"r_half":0.046,"routes_per_half":23.3,"k":489,"players":231},"COVER_6":{"r_half":-0.066,"routes_per_half":13.2,"k":null,"players":152},"shares":{"simple":[0.407,0.593],"shell":[0.576,0.424],"detailed":[0.036,0.307,0.196,0.064,0.204,0.096,0.047,0.051]},"teamRates":{"simple":{"mean":0.402,"sd":0.111},"shell":{"mean":0.582,"sd":0.07},"corr":0.54,"teamSeasons":96},"recommended_k":690,"seasons":"2023-2025"}};
+const FALLBACK_FITS = {"dist":[{"lo":0,"hi":45,"label":"<45","adLo":null,"adHi":null,"adLabel":"all types","n":8702,"q":[-0.2532,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0503,0.1003,0.1357,0.1559,0.1746,0.1917,0.2092,0.228,0.2466,0.2642,0.2798,0.2981,0.3185,0.3362,0.352,0.3672,0.3857,0.3998,0.4149,0.4349,0.4561,0.4717,0.4913,0.5118,0.5292,0.5495,0.5694,0.5872,0.6035,0.6251,0.6436,0.6665,0.6858,0.7066,0.7299,0.7487,0.7686,0.7885,0.8117,0.8336,0.856,0.8771,0.8969,0.9191,0.9455,0.9658,0.9903,1.0138,1.0383,1.0595,1.0859,1.1121,1.14,1.1652,1.1999,1.2277,1.2557,1.2835,1.3201,1.3529,1.3925,1.4202,1.4615,1.503,1.5435,1.5774,1.621,1.6645,1.7033,1.7475,1.7976,1.8489,1.9003,1.9501,2.0121,2.0701,2.1244,2.2091,2.3097,2.4097,2.5106,2.6324,2.7667,2.9062,3.1486,3.4498,3.9609,6.7195]},{"lo":0,"hi":45,"label":"<45","adLo":-99,"adHi":8,"adLabel":"short (aDOT <8)","n":2724,"q":[-0.2445,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0699,0.1167,0.1451,0.169,0.1811,0.2005,0.2162,0.2346,0.2467,0.2603,0.272,0.2892,0.309,0.3211,0.3387,0.3509,0.3663,0.3784,0.3982,0.4178,0.4466,0.4642,0.4799,0.5002,0.5185,0.5411,0.559,0.5716,0.5859,0.6062,0.6213,0.6398,0.662,0.6817,0.701,0.7196,0.7369,0.7582,0.7834,0.803,0.8227,0.839,0.8528,0.8696,0.8872,0.9113,0.9286,0.95,0.968,0.9849,1.0035,1.0274,1.0471,1.0664,1.0932,1.1221,1.1518,1.1766,1.1978,1.2159,1.2386,1.2707,1.3006,1.338,1.3579,1.3983,1.4384,1.4726,1.5064,1.5366,1.5833,1.6131,1.6439,1.6851,1.7425,1.7774,1.8139,1.8593,1.9152,1.9607,2.005,2.0545,2.1505,2.2299,2.3486,2.4741,2.5713,2.7283,2.9377,3.2639,3.7163,6.1397]},{"lo":0,"hi":45,"label":"<45","adLo":8,"adHi":12,"adLabel":"mid (aDOT 8-12)","n":2523,"q":[-0.221,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0396,0.0907,0.1385,0.1559,0.1746,0.1881,0.2042,0.2224,0.2377,0.2575,0.2763,0.2937,0.3178,0.3363,0.3544,0.3757,0.3861,0.3995,0.4145,0.4343,0.4529,0.4737,0.4919,0.5085,0.5251,0.5397,0.5629,0.5795,0.595,0.6145,0.6317,0.6563,0.6702,0.6891,0.7107,0.7278,0.7465,0.7615,0.7762,0.8048,0.8231,0.8425,0.8636,0.8942,0.917,0.9359,0.9656,0.9959,1.0143,1.0409,1.0629,1.0889,1.1075,1.1267,1.1578,1.1889,1.2201,1.2518,1.2879,1.3106,1.3555,1.3863,1.4134,1.4584,1.4966,1.5234,1.5565,1.6049,1.6403,1.6714,1.7222,1.7741,1.8372,1.8961,1.9643,2.0203,2.0586,2.132,2.1963,2.2824,2.3688,2.4722,2.5651,2.7035,2.8085,3.058,3.4251,3.9727,6.5275]},{"lo":0,"hi":45,"label":"<45","adLo":12,"adHi":99,"adLabel":"deep (aDOT 12+)","n":1593,"q":[-0.1814,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0581,0.0997,0.1328,0.1542,0.1769,0.1999,0.2341,0.2561,0.287,0.3047,0.3253,0.3436,0.3627,0.3856,0.3956,0.4071,0.4274,0.4407,0.4528,0.4663,0.4848,0.5069,0.5189,0.5451,0.5694,0.59,0.608,0.6345,0.6573,0.6732,0.6978,0.7203,0.7412,0.7595,0.7769,0.7999,0.8291,0.8643,0.8838,0.8966,0.9168,0.9382,0.9595,0.987,1.0057,1.0386,1.0577,1.0913,1.1152,1.1331,1.15,1.1842,1.2072,1.2433,1.2729,1.301,1.3457,1.3872,1.4292,1.4741,1.5056,1.5511,1.5827,1.6234,1.6777,1.7396,1.7768,1.8278,1.8867,1.9228,1.9837,2.0366,2.1063,2.2134,2.3045,2.4177,2.5044,2.6528,2.7602,2.8441,2.9986,3.1692,3.4734,3.9951,5.7216]},{"lo":45,"hi":70,"label":"45-70","adLo":null,"adHi":null,"adLabel":"all types","n":4744,"q":[-0.0898,0.0,0.0,0.0,0.0225,0.0937,0.1272,0.1518,0.1768,0.2032,0.2275,0.2528,0.2727,0.2948,0.3131,0.3361,0.3556,0.3684,0.3875,0.4035,0.4202,0.438,0.4511,0.4686,0.4885,0.5039,0.5235,0.5369,0.5524,0.572,0.5867,0.601,0.6224,0.6369,0.6511,0.6651,0.6808,0.6955,0.7095,0.726,0.7415,0.7567,0.7715,0.7891,0.8045,0.8173,0.8289,0.847,0.8614,0.8769,0.8914,0.9052,0.9183,0.9368,0.9531,0.9733,0.9911,1.0065,1.0245,1.0467,1.0663,1.0965,1.1163,1.1344,1.1503,1.1667,1.1886,1.2112,1.2332,1.2571,1.2767,1.2986,1.3209,1.3433,1.3689,1.3865,1.4101,1.4404,1.4659,1.4988,1.5229,1.5531,1.5918,1.6238,1.6582,1.6894,1.7251,1.7702,1.813,1.8594,1.9015,1.9592,2.0162,2.0715,2.1454,2.2418,2.3431,2.4576,2.6544,2.9361,4.3118]},{"lo":45,"hi":70,"label":"45-70","adLo":-99,"adHi":8,"adLabel":"short (aDOT <8)","n":932,"q":[-0.0579,0.0,0.0583,0.0962,0.122,0.1537,0.1839,0.2154,0.2345,0.2644,0.2801,0.3044,0.3227,0.3522,0.3593,0.3708,0.3918,0.4071,0.4139,0.4281,0.4463,0.4654,0.4843,0.4997,0.5172,0.5325,0.5414,0.5548,0.5687,0.5825,0.6034,0.6212,0.6296,0.6411,0.6518,0.674,0.6854,0.7018,0.711,0.7298,0.7398,0.7501,0.7679,0.7908,0.8026,0.8165,0.8441,0.8543,0.8651,0.8774,0.8855,0.914,0.9256,0.9502,0.9621,0.9775,0.9922,1.0214,1.0474,1.0683,1.0856,1.1082,1.1198,1.132,1.1484,1.1639,1.1845,1.1984,1.2217,1.2402,1.2592,1.2773,1.3008,1.3264,1.3489,1.3728,1.3952,1.4241,1.4666,1.4969,1.5256,1.5574,1.5788,1.6107,1.636,1.6589,1.684,1.7411,1.7982,1.8208,1.8511,1.9314,1.9613,2.0099,2.0579,2.1144,2.2646,2.326,2.4329,2.7782,3.5837]},{"lo":45,"hi":70,"label":"45-70","adLo":8,"adHi":12,"adLabel":"mid (aDOT 8-12)","n":1912,"q":[-0.0881,0.0,0.0,0.0,0.0619,0.1095,0.1357,0.1528,0.1806,0.2034,0.2329,0.2626,0.2859,0.3242,0.3405,0.3592,0.3751,0.3909,0.4026,0.4197,0.4392,0.4515,0.4714,0.4933,0.5094,0.5244,0.5372,0.5608,0.5764,0.5929,0.6108,0.6236,0.6395,0.6566,0.6715,0.684,0.6987,0.7173,0.7282,0.7424,0.7581,0.7706,0.7869,0.8017,0.8114,0.8304,0.8389,0.8535,0.8679,0.8779,0.8935,0.9017,0.919,0.9318,0.9468,0.9653,0.9823,0.9998,1.0148,1.0312,1.0472,1.072,1.1011,1.1181,1.1313,1.1588,1.1848,1.2035,1.2225,1.2458,1.2675,1.2902,1.3171,1.3352,1.3505,1.3668,1.392,1.421,1.4488,1.4692,1.497,1.5196,1.5604,1.6001,1.6457,1.6888,1.7291,1.7555,1.7823,1.8323,1.8799,1.9458,2.0029,2.0661,2.1559,2.226,2.3497,2.5028,2.626,2.8893,3.6764]},{"lo":45,"hi":70,"label":"45-70","adLo":12,"adHi":99,"adLabel":"deep (aDOT 12+)","n":1313,"q":[-0.0824,0.0,0.0,0.0,0.0,0.0,0.0785,0.1121,0.1545,0.1777,0.1984,0.2261,0.2471,0.2616,0.2756,0.2983,0.3073,0.322,0.3385,0.3558,0.3753,0.3984,0.4121,0.4453,0.4553,0.4687,0.4903,0.4997,0.5133,0.5357,0.5466,0.5669,0.5898,0.6029,0.6257,0.6417,0.6514,0.666,0.6848,0.7001,0.7134,0.7281,0.7465,0.765,0.7824,0.8048,0.8186,0.8334,0.8517,0.8722,0.891,0.9072,0.9191,0.9354,0.9553,0.9769,0.996,1.0135,1.0255,1.0496,1.0765,1.1058,1.1287,1.1477,1.1611,1.1768,1.1941,1.21,1.2285,1.2522,1.2796,1.2964,1.3187,1.3469,1.3655,1.4038,1.4294,1.4595,1.4915,1.5411,1.5629,1.5958,1.6287,1.6545,1.6826,1.7046,1.7373,1.7988,1.8474,1.8991,1.9332,1.9718,2.0437,2.1025,2.1914,2.3115,2.4261,2.5562,2.8095,3.0913,4.3877]},{"lo":70,"hi":999,"label":"70+","adLo":null,"adHi":null,"adLabel":"all types","n":2023,"q":[-0.0315,0.0282,0.0962,0.143,0.1607,0.1917,0.2364,0.2579,0.2744,0.3006,0.324,0.3357,0.3533,0.3702,0.3847,0.4034,0.4218,0.4381,0.4576,0.4762,0.4905,0.5039,0.5197,0.5328,0.5506,0.5684,0.5851,0.5944,0.6153,0.629,0.6442,0.6605,0.6703,0.6919,0.7004,0.7176,0.7281,0.7399,0.7531,0.7657,0.7823,0.7988,0.8104,0.8238,0.8321,0.842,0.8552,0.8677,0.8845,0.9002,0.9117,0.9259,0.9439,0.9695,0.9836,1.0012,1.0143,1.0313,1.0442,1.0623,1.0742,1.0901,1.1043,1.1192,1.1386,1.1621,1.1778,1.1948,1.2144,1.23,1.2503,1.2633,1.2847,1.3101,1.3291,1.3587,1.3804,1.3939,1.4235,1.4481,1.4688,1.4877,1.5075,1.5324,1.5594,1.5832,1.6084,1.6386,1.6759,1.7205,1.7649,1.8039,1.8845,1.9284,2.0152,2.0957,2.1686,2.264,2.4331,2.6218,4.0519]},{"lo":70,"hi":999,"label":"70+","adLo":8,"adHi":12,"adLabel":"mid (aDOT 8-12)","n":1044,"q":[-0.0311,0.032,0.0988,0.1427,0.155,0.1893,0.2341,0.256,0.2707,0.2976,0.3241,0.3435,0.3543,0.3745,0.4006,0.4181,0.4395,0.452,0.4643,0.4781,0.5015,0.5161,0.5259,0.5475,0.5646,0.5827,0.5978,0.617,0.6236,0.6432,0.6603,0.6783,0.6882,0.7069,0.7217,0.731,0.7438,0.7552,0.7708,0.7843,0.7968,0.8128,0.8264,0.8359,0.8528,0.8654,0.8806,0.8955,0.9104,0.9329,0.9565,0.9705,0.9832,0.9982,1.0114,1.0246,1.0402,1.0525,1.0663,1.0786,1.0944,1.1026,1.1218,1.1486,1.1626,1.1749,1.1866,1.2052,1.2163,1.2347,1.2527,1.2663,1.2859,1.2999,1.3148,1.3401,1.3609,1.3756,1.3987,1.4228,1.444,1.4622,1.4854,1.5201,1.5487,1.569,1.5967,1.6286,1.6682,1.7012,1.7358,1.7583,1.7972,1.8818,1.948,2.051,2.1331,2.1831,2.3627,2.5456,3.7062]},{"lo":70,"hi":999,"label":"70+","adLo":12,"adHi":99,"adLabel":"deep (aDOT 12+)","n":493,"q":[0.0,0.0,0.0835,0.1052,0.152,0.1705,0.2349,0.2575,0.272,0.2882,0.3072,0.317,0.3327,0.3417,0.3536,0.3766,0.3926,0.4002,0.4079,0.4184,0.4362,0.4495,0.5011,0.5138,0.5221,0.5333,0.5598,0.569,0.5916,0.5999,0.6068,0.6144,0.6379,0.6545,0.6654,0.7022,0.7115,0.7244,0.7404,0.753,0.7681,0.7845,0.7997,0.8234,0.8334,0.8401,0.8486,0.8525,0.864,0.8817,0.8866,0.8944,0.9089,0.9237,0.9303,0.941,0.9504,0.9694,0.9971,1.0193,1.0392,1.0525,1.0677,1.0838,1.1015,1.1155,1.1495,1.168,1.1915,1.2271,1.2494,1.2819,1.2925,1.325,1.376,1.4058,1.4241,1.4346,1.4658,1.4903,1.5103,1.5249,1.5373,1.5539,1.5731,1.6148,1.6459,1.6761,1.7409,1.8182,1.8777,1.9145,1.9353,2.0365,2.1111,2.1691,2.2425,2.3893,2.5211,2.6539,4.1521]}],"passAtt":[{"minG":0,"maxG":5,"b0":13.824,"bAvg":0.2936,"bSpread":0.0028,"bTotal":0.225,"r2":0.057,"sd":8.16,"n":768},{"minG":6,"maxG":9,"b0":9.704,"bAvg":0.4739,"bSpread":0.0631,"bTotal":0.1688,"r2":0.08,"sd":7.94,"n":1024},{"minG":10,"maxG":98,"b0":-1.071,"bAvg":0.6283,"bSpread":-0.0144,"bTotal":0.2961,"r2":0.13,"sd":7.61,"n":1694}],"wind":{"indoor":{"factor":1.023,"n":1280},"buckets":[{"lo":0,"hi":10,"label":"0-9 mph","factor":1.003,"n":1742},{"lo":10,"hi":15,"label":"10-14 mph","factor":0.971,"n":598},{"lo":15,"hi":20,"label":"15-19 mph","factor":0.941,"n":244},{"lo":20,"hi":99,"label":"20+ mph","factor":0.926,"n":62}]},"qbPrior":6.36,"defWeight":[{"minG":0,"maxG":5,"w":0.065,"n":768},{"minG":6,"maxG":9,"w":0.195,"n":1024},{"minG":10,"maxG":98,"w":0.274,"n":1692}],"priorK":{"ypg":{"same":5.0,"moved":2.5},"ts":{"same":2.0,"moved":1.5}},"dbInj":{"cb":1.012,"s":1.0034,"n":4252,"gamesMissingCB":1062,"gamesMissingS":622},"seasons":"2018-2025","splitShrink":{"man":{"r_half":0.135,"routes_per_half":94.7,"k":608,"players":244},"zone":{"r_half":0.151,"routes_per_half":137.3,"k":773,"players":244},"single":{"r_half":0.059,"routes_per_half":128.3,"k":2044,"players":233},"two":{"r_half":0.036,"routes_per_half":94.9,"k":2552,"players":233},"COVER_0":{"r_half":-0.203,"routes_per_half":11.8,"k":null,"players":90},"COVER_1":{"r_half":0.105,"routes_per_half":71.4,"k":609,"players":244},"COVER_2":{"r_half":0.066,"routes_per_half":45.3,"k":645,"players":244},"2_MAN":{"r_half":-0.02,"routes_per_half":17.5,"k":null,"players":193},"COVER_3":{"r_half":-0.035,"routes_per_half":46.4,"k":null,"players":244},"COVER_4":{"r_half":0.046,"routes_per_half":23.3,"k":489,"players":231},"COVER_6":{"r_half":-0.066,"routes_per_half":13.2,"k":null,"players":152},"shares":{"simple":[0.407,0.593],"shell":[0.576,0.424],"detailed":[0.036,0.307,0.196,0.064,0.204,0.096,0.047,0.051]},"teamRates":{"simple":{"mean":0.402,"sd":0.111},"shell":{"mean":0.582,"sd":0.07},"corr":0.54,"teamSeasons":96},"recommended_k":690,"seasons":"2023-2025"}};
 
 const COVERAGES = {
   simple:   ['Man', 'Zone'],
@@ -432,9 +444,9 @@ const STADIUMS = {
 };
 const FIELDS = ['player','team','opp','week','yprrAll','routesTotal','teamDb','ypg','l4ypg','seasonTS','l4TS','adot','projTS',
   'attAvg','dbPg','teamG','total','spread','projAtt','oppYPA','lgYPA','oppG','incYA','qbYA','wind','line','overOdds','underOdds',
-  'myBook','seasonW','rw','kMult','wLegacy','edgeThresh','precipPct','gp','prevYpg','prevTS','covSumMode'];
+  'myBook','seasonW','rw','kMult','wLegacy','edgeThresh','precipPct','gp','prevYpg','prevTS','covSumMode','trust','evPlay','evLean'];
 const CHECKS = ['indoor','precip','moved'];
-const DEFAULTS = { seasonW:60, rw:50, kMult:1, wLegacy:25, edgeThresh:20, precipPct:5, covSumMode:'scale' };
+const DEFAULTS = { seasonW:60, rw:25, kMult:1, wLegacy:25, edgeThresh:20, precipPct:5, covSumMode:'scale', trust:50, evPlay:7.5, evLean:2.5 };
 const K = { inputs:'wrModel.inputs.v3', oldInputs:'wrModel.inputs.v2', log:'wrModel.log.v2', oldLog:'wrModel.log.v1',
   mem:'wrModel.covmem.v1', book:'wrModel.book', lineMode:'wrModel.lineMode', slate:'wrModel.slate.v1', slTeams:'wrModel.slTeams', plist:'wrModel.plist.v1', sync:'wrModel.sync.cfg' };
 const SYNC_KEYS = [K.inputs, K.log, K.mem, K.book, K.lineMode, K.slTeams, K.plist];
@@ -465,7 +477,8 @@ const wxCache = {};
 // ====================================================================================
 const setting = id => num(id) ?? DEFAULTS[id];
 function settings(){ return { ws: setting('seasonW')/100, rw: setting('rw')/100, kMult: setting('kMult'), wLegacy: setting('wLegacy')/100,
-  edgeThresh: setting('edgeThresh')/100, precipF: 1 - setting('precipPct')/100, covSum: $('covSumMode').value === 'asis' ? 'asis' : 'scale' }; }
+  edgeThresh: setting('edgeThresh')/100, precipF: 1 - setting('precipPct')/100, covSum: $('covSumMode').value === 'asis' ? 'asis' : 'scale',
+  trust: setting('trust')/100, evPlay: setting('evPlay'), evLean: Math.min(setting('evLean'), setting('evPlay')) }; }
 function kList(m, mult){
   const ss = FITS && FITS.splitShrink, fb = { man:608, zone:773, single:2044, two:2552 };
   return SHRINK_KEYS[m].map(key => ((key && ss && ss[key] && ss[key].k) || (key && fb[key]) || NOSIG_K) * mult);
@@ -645,14 +658,19 @@ function model(I){
 
   // --- #1/#12 distribution, #2 odds, #6 flag
   const d = distFor(mean, I.adot);
-  const pOver = d ? 1 - cdf(d.q, I.line/mean) : null, fair = d ? mean * d.q[50] : null;
+  // #1 fair line = trust × model's fair line + (1 − trust) × book line; P(Over) uses that blended center
+  const fairModel = d ? mean * d.q[50] : null, a = S.trust ?? 0.5;
+  const fair = fairModel == null ? null : a*fairModel + (1 - a)*I.line;
+  const pOver = d ? 1 - cdf(d.q, I.line / (fair / d.q[50])) : null;
   const oO = I.overOdds ?? -110, uO = I.underOdds ?? -110, iO = implied(oO), iU = implied(uO), mktOver = iO/(iO+iU);
   const evO = pOver == null ? null : ev(pOver, oO), evU = pOver == null ? null : ev(1-pOver, uO);
   let side = null;
   if (evO != null && (evO > 0 || evU > 0)) side = evO >= evU ? 'over' : 'under';
-  const gap = ((fair ?? mean) - I.line) / I.line;
-  return { errors: [], warns: W, hasFTN, mean, m1, m2, rw, rt, fair, pOver, mktOver, oO, uO, evO, evU, side, seasonY, seasonT, rW, gp, kY,
-    bestEV: side ? (side === 'over' ? evO : evU) : Math.max(evO ?? -999, evU ?? -999),
+  const gap = ((fairModel ?? mean) - I.line) / I.line;           // how far the MODEL alone is from the book
+  const bestEV = side ? (side === 'over' ? evO : evU) : Math.max(evO ?? -999, evU ?? -999);
+  const tier = !side ? 'pass' : bestEV >= (S.evPlay ?? 7.5) ? 'play' : bestEV >= (S.evLean ?? 2.5) ? 'lean' : 'pass';
+  return { errors: [], warns: W, hasFTN, mean, m1, m2, rw, rt, fair, fairModel, trust: a, tier, pOver, mktOver, oO, uO, evO, evU, side, seasonY, seasonT, rW, gp, kY,
+    bestEV,
     gap, flag: Math.abs(gap) > S.edgeThresh, line: I.line, base, tsF, bTS, volF, cov, dw, defRaw, defF, injF, qbF, wxF: wx.f, wxNote: wx.note, dist: d, I };
 }
 
@@ -862,6 +880,7 @@ function stillToRedistribute(c, teamG, ws){
   return Math.max(0, 1 - (ws*a + (1-ws)*k));
 }
 const RETURN_MIN_SHARE = 10;   // % target share; smaller players' absences mostly go to like-for-like backups
+const RETURN_MAX_TRIM = 0.90;  // never trim a player's share by more than 10% for returning teammates
 // self = { ts, l4ts, g, prevTs, moved } for the player being projected.
 // OUT teammates: their share not already in teammates' stats is redistributed (share goes up).
 // RETURNING teammates (missed games, now playing): the part of their absence that inflated
@@ -873,11 +892,12 @@ function redistribute(self, selfId, t, outSet, ws){
     if (c.id === selfId) return;
     const sh = shareOf(c, ws), still = stillToRedistribute(c, t.g, ws);
     if (outSet.has(c.id)){ full += sh; vac += sh * still; }
-    else if ((c.missedL4 || 0) > 0 && sh >= RETURN_MIN_SHARE){   // only meaningful players who missed recent games
+    else if (c.missedLast && sh >= RETURN_MIN_SHARE){   // only meaningful players who missed his team's LAST game
       const rho = 1 - still, sv = Math.min(0.9, sh/100), f = 1 / (1 - rho + rho/(1 - sv));
       if (f < 0.995){ back *= f; backNames.push(c.name); }
     }
   });
+  back = Math.max(back, RETURN_MAX_TRIM);
   return { base, vac, full, back, backNames, proj: (vac < 100 ? base/(1 - vac/100) : base) * back };
 }
 function recomputeTS(){
@@ -1041,7 +1061,8 @@ function gatherDetail(){
 function calc(){
   const s = settings();
   $('seasonWVal').textContent = Math.round(s.ws*100); $('recentWVal').textContent = Math.round(100 - s.ws*100);
-  $('rwVal').textContent = Math.round(s.rw*100); $('rwVal2').textContent = Math.round(100 - s.rw*100); $('wLegacyVal').textContent = Math.round(s.wLegacy*100);
+  $('rwVal').textContent = Math.round(s.rw*100); $('rwVal2').textContent = Math.round(100 - s.rw*100);
+  $('trustVal').textContent = Math.round(s.trust*100); $('trustVal2').textContent = Math.round(100 - s.trust*100); $('wLegacyVal').textContent = Math.round(s.wLegacy*100);
   const I = gatherDetail(), sumEl = $('covSum');
   sumEl.className = 'sumline';
   sumEl.innerHTML = I.dims.map(D => {
@@ -1092,15 +1113,17 @@ function render(r){
     `Matchup YPRR <b>${f2(r.cov.mY)}</b> vs overall ${f2(I.yprrAll)}. ${dimTxt}.` + lgSrc;
   const pO = r.pOver;
   $('kpis').innerHTML = `
-    <div class="kpi"><div class="l">Model P(Over ${r.line})</div><div class="v">${pO != null ? pct(pO) : '—'}</div><div class="sub">Under ${pO != null ? pct(1-pO) : '—'}</div></div>
+    <div class="kpi"><div class="l">P(Over ${r.line})</div><div class="v">${pO != null ? pct(pO) : '—'}</div><div class="sub">Under ${pO != null ? pct(1-pO) : '—'}</div></div>
     <div class="kpi"><div class="l">Market (no-vig)</div><div class="v">${pct(r.mktOver)}</div><div class="sub">${fmtOdds(r.oO)} / ${fmtOdds(r.uO)}</div></div>
     <div class="kpi"><div class="l">EV per $100</div><div class="v"><span class="${r.evO > 0 ? 'ok' : 'bad'}">O ${r.evO != null ? sgn(r.evO) + f1(r.evO) : '—'}</span></div>
       <div class="sub"><span class="${r.evU > 0 ? 'ok' : 'bad'}">U ${r.evU != null ? sgn(r.evU) + f1(r.evU) : '—'}</span></div></div>`;
-  if (r.side){
+  if (r.side && r.tier !== 'pass'){
     const p = r.side === 'over' ? pO : 1-pO, o = r.side === 'over' ? r.oO : r.uO, e = r.side === 'over' ? r.evO : r.evU;
-    $('outRec').innerHTML = `<div class="rec pos">Model side: <b class="ok">${r.side.toUpperCase()} ${r.line}</b> at ${fmtOdds(o)}. Win probability ${pct(p)} vs ${pct(implied(o))} needed to break even. EV <b>${sgn(e)}$${f1(e)}</b> per $100.</div>`;
-  } else $('outRec').innerHTML = `<div class="rec">No positive-EV side at these prices. Fair line is ${r.fair != null ? f1(r.fair) : '—'} vs book ${r.line}.</div>`;
-  $('outFlag').innerHTML = r.flag ? `<div class="banner flag">⚠ <b>Large edge (${sgn(r.gap)}${(r.gap*100).toFixed(0)}% vs line).</b> Edges this big usually mean an input error or news the market already has (injury, role change, weather). Re-check before betting.</div>` : '';
+    const head = r.tier === 'play' ? '<span class="tier play">PLAY</span>' : '<span class="tier lean">LEAN</span>';
+    $('outRec').innerHTML = `<div class="rec ${r.tier === 'play' ? 'pos' : 'lean'}">${head} <b>${r.side.toUpperCase()} ${r.line}</b> at ${fmtOdds(o)}. Win probability ${pct(p)} vs ${pct(implied(o))} needed to break even. EV <b>${sgn(e)}$${f1(e)}</b> per $100.` +
+      (r.tier === 'lean' ? ` <span class="sub">Below your Play cutoff ($${f1(r.I.set.evPlay)}), so for information only.</span>` : '') + `</div>`;
+  } else $('outRec').innerHTML = `<div class="rec"><b>PASS.</b> ${r.side ? `Best edge is only $${f1(r.bestEV)} per $100, under your Lean cutoff.` : 'No positive-EV side at these prices.'} Fair line ${r.fair != null ? f1(r.fair) : '—'} vs book ${r.line}.</div>`;
+  $('outFlag').innerHTML = r.flag ? `<div class="banner flag">⚠ <b>Big disagreement with the book:</b> the model alone has ${r.fairModel != null ? f1(r.fairModel) : '—'} vs a line of ${r.line} (${sgn(r.gap)}${(r.gap*100).toFixed(0)}%). Double-check your inputs and the news (injury, role change, weather). On its own this isn't a reason to pass.</div>` : '';
   const fx = v => `<span class="${v > 1.0005 ? 'ok' : v < 0.9995 ? 'bad' : ''}">×${f3(v)}</span>`;
   const s = I.set;
   $('outBreak').innerHTML = `
@@ -1116,12 +1139,13 @@ function render(r){
     <tr><td>YPG method</td><td></td><td class="num">${f1(r.m1)}</td></tr>
     <tr><td>Route method</td><td class="num">${r.rt ? `${f1(r.rt.projRoutes)} routes × ${f2(r.rt.yM)} YPRR` : 'needs total routes'}</td><td class="num">${r.m2 != null ? f1(r.m2) : '—'}</td></tr>
     <tr><td><b>Mean projection</b></td><td class="num">${r.m2 != null ? `${Math.round((1-r.rw)*100)}/${Math.round(r.rw*100)} blend` : ''}</td><td class="num"><b>${f1(r.mean)}</b></td></tr>
-    <tr><td><b>Fair line (median)</b></td><td class="num sub">${r.dist ? `${esc(r.dist.label)} yds · ${esc(r.dist.adLabel)} · n=${r.dist.n}` : ''}</td><td class="num"><b>${r.fair != null ? f1(r.fair) : '—'}</b></td></tr>`;
+    <tr><td>Model fair line (median)</td><td class="num sub">${r.dist ? `${esc(r.dist.label)} yds · ${esc(r.dist.adLabel)} · n=${r.dist.n}` : ''}</td><td class="num">${r.fairModel != null ? f1(r.fairModel) : '—'}</td></tr>
+    <tr><td><b>Fair line used for picks</b></td><td class="num">${Math.round(r.trust*100)}% × ${r.fairModel != null ? f1(r.fairModel) : '—'} + ${Math.round(100 - r.trust*100)}% × ${r.line} (book)</td><td class="num"><b>${r.fair != null ? f1(r.fair) : '—'}</b></td></tr>`;
 }
 
 // ---------- persistence ----------
 function saveInputs(){
-  const s = { mode, cov: readCov(), fields: {}, checks: {}, curId, out: [...out], dbOut: [...dbOut], qb: $('qbSel').value, week: DATA ? DATA.meta.week : null };
+  const s = { settingsVer: 3, mode, cov: readCov(), fields: {}, checks: {}, curId, out: [...out], dbOut: [...dbOut], qb: $('qbSel').value, week: DATA ? DATA.meta.week : null };
   FIELDS.forEach(id => s.fields[id] = $(id).value);
   CHECKS.forEach(id => s.checks[id] = $(id).checked);
   store.set(K.inputs, s);
@@ -1132,6 +1156,7 @@ function loadInputs(){
   const cv = s && s.cov ? (Array.isArray(s.cov.rates) ? { [MODES[mode][0]]: { rates: s.cov.rates, yprrs: s.cov.yprrs, routes: s.cov.routes } } : s.cov) : {};
   buildCoverageRows(cv);
   if (s?.fields) FIELDS.forEach(id => { if (s.fields[id] != null && s.fields[id] !== '') $(id).value = s.fields[id]; });
+  if (s && (s.settingsVer || 1) < 3) set('rw', DEFAULTS.rw);       // one-time update: route method weight 50% -> 25%
   if (s?.checks) CHECKS.forEach(id => $(id).checked = !!s.checks[id]);
   if (s && DATA && s.curId && DATA.players[s.curId] && s.week === DATA.meta.week){
     out = new Set(s.out || []); dbOut = new Set(s.dbOut || []); loadPlayer(s.curId, false);
@@ -1289,7 +1314,7 @@ function renderSlate(){
   const lineCols = own ? `<th class="num grp">Line</th><th class="num">Over</th><th class="num">Under</th>` : `<th class="grp">Book</th><th class="num">Line</th><th class="num">Odds O/U</th>`;
   const sh = (k, l) => `<th class="num sort" data-k="${k}">${l}${slSort.key === k ? (slSort.dir < 0 ? ' ▾' : ' ▴') : ''}</th>`;
   $('slateTable').innerHTML = `<thead><tr><th class="sort" data-k="name">Player</th><th>Opp</th>${ftnCols}${lineCols}
-    <th class="grp num sort" data-k="mean">Mean${slSort.key === 'mean' ? (slSort.dir < 0 ? ' ▾' : ' ▴') : ''}</th>${sh('fair','Fair')}${sh('p','P(Over)')}<th>Side</th>${sh('ev','EV/$100')}<th>FTN</th><th></th></tr></thead><tbody>` +
+    <th class="grp num sort" data-k="mean">Mean${slSort.key === 'mean' ? (slSort.dir < 0 ? ' ▾' : ' ▴') : ''}</th>${sh('fair','Fair')}${sh('p','P(Over)')}<th>Pick</th>${sh('ev','EV/$100')}<th>FTN</th><th></th></tr></thead><tbody>` +
     slRows.map(pid => {
       const p = DATA.players[pid], info = getInfo(p.name) || {}, g = gameFor(p.team), opp = oppOf(g, p.team);
       const inp = (cls, v, step, extra = '') => `<input class="${cls}" data-pid="${esc(pid)}" ${extra} type="number" step="${step}" value="${esc(v ?? '')}">`;
@@ -1315,7 +1340,8 @@ function renderPlist(){
   $('slExcList').innerHTML = pl_.exc.length ? pl_.exc.map(id => `<span class="pchip">${esc(nm(id))} <button type="button" data-unexc="${esc(id)}" title="Show again">↺</button></span>`).join('') : 'none · use the Hide button on any row';
 }
 function slateSummary(){
-  $('slInfo').textContent = `${slRows.length} players · ${slRows.filter(id => slRes[id] && slRes[id].hasFTN).length} with FTN data · ${slRows.filter(id => slRes[id] && slRes[id].side && slRes[id].hasFTN).length} +EV with FTN data`;
+  const n = t => slRows.filter(id => slRes[id] && slRes[id].hasFTN && slRes[id].tier === t).length;
+  $('slInfo').innerHTML = `${slRows.length} players · ${slRows.filter(id => slRes[id] && slRes[id].hasFTN).length} with FTN data · <b class="ok">${n('play')} Plays</b> · ${n('lean')} Leans`;
 }
 function computeRow(pid){
   const S = slateInputs(pid), r = model(S.I); slRes[pid] = r.errors.length ? null : Object.assign(r, { book: S.book, opp: S.opp, name: S.p.name });
@@ -1323,17 +1349,17 @@ function computeRow(pid){
   const tsEl = document.querySelector(`.p-ovr[data-pid="${pid}"][data-f="projTS"]`); if (tsEl) tsEl.placeholder = f1(S.tsAuto);
   if (lineMode !== 'own'){ c('sb', esc(S.book || '—')); c('sl', S.I.line ?? '—'); c('so', S.I.line != null ? `${fmtOdds(S.I.overOdds)} / ${fmtOdds(S.I.underOdds)}` : '—'); }
   const tr = $('sr-' + pid);
-  if (!slRes[pid]){ ['o-mean','o-fair','o-p','o-side','o-ev'].forEach(k => c(k, '—')); c('o-ftn', S.I.line == null ? '<span class="muted">no line</span>' : '—'); if (tr) tr.classList.remove('pos'); return; }
+  if (!slRes[pid]){ ['o-mean','o-fair','o-p','o-side','o-ev'].forEach(k => c(k, '—')); c('o-ftn', S.I.line == null ? '<span class="muted">no line</span>' : '—'); if (tr) tr.classList.remove('pos', 'lean'); return; }
   const x = slRes[pid];
   (x.cov.dims || []).forEach(dd => COVERAGES[dd.dim].forEach((_, i) => {
     const el = document.querySelector(`.s-split[data-pid="${pid}"][data-dim="${dd.dim}"][data-i="${i}"][data-kind="r"]`);
     if (el) el.placeholder = dd.rows[i] && dd.rows[i].n > 0 ? `~${Math.round(dd.rows[i].n)}` : '';
   }));
   c('o-mean', f1(x.mean)); c('o-fair', x.fair != null ? f1(x.fair) : '—'); c('o-p', x.pOver != null ? pct(x.pOver) : '—');
-  c('o-side', x.side ? `<b class="ok">${x.side.toUpperCase()}</b>` : '<span class="muted">—</span>');
-  c('o-ev', `<span class="${x.bestEV > 0 ? 'ok' : 'bad'}">${sgn(x.bestEV)}${f1(x.bestEV)}</span>${x.flag ? ' ⚠' : ''}`);
+  c('o-side', x.tier === 'play' ? `<span class="tier play">PLAY</span> <b class="ok">${x.side.toUpperCase()}</b>` : x.tier === 'lean' ? `<span class="tier lean">LEAN</span> ${x.side}` : '<span class="muted">pass</span>');
+  c('o-ev', `<span class="${x.bestEV > 0 ? 'ok' : 'bad'}">${sgn(x.bestEV)}${f1(x.bestEV)}</span>${x.flag ? ' <span title="Big disagreement between the model and the book: double-check inputs and news">⚠</span>' : ''}`);
   c('o-ftn', x.hasFTN ? (x.m2 != null ? '<span class="ok">✓ +routes</span>' : '<span class="ok">✓</span>') : '<span class="warn">No FTN</span>');
-  if (tr) tr.classList.toggle('pos', !!(x.side && x.hasFTN));
+  if (tr){ tr.classList.toggle('pos', x.tier === 'play' && x.hasFTN); tr.classList.toggle('lean', x.tier === 'lean' && x.hasFTN); }
 }
 function sortSlate(){
   const key = slSort.key, dir = slSort.dir, tb = $('slateTable').querySelector('tbody'); if (!tb) return;
@@ -1378,16 +1404,16 @@ function slateInput(t){
 function saveSlateBets(){
   const log = getLog(); let n = 0;
   slRows.forEach(pid => {
-    const x = slRes[pid]; if (!x || !x.side || !x.hasFTN) return;
+    const x = slRes[pid]; if (!x || !x.side || !x.hasFTN || x.tier === 'pass') return;
     if (log.some(e => e.player === x.name && String(e.week) === wkKey() && e.line === x.line)) return;
     log.unshift(logEntry(x, x.name, x.opp, wkKey(), x.book)); n++;
   });
-  setLog(log); $('slMsg').textContent = n ? `Saved ${n} bet(s) to the log.` : 'No new +EV bets with FTN data to save.';
+  setLog(log); $('slMsg').textContent = n ? `Saved ${n} Play/Lean pick(s) to the log.` : 'No new Plays or Leans with FTN data to save.';
 }
 function exportSlate(){
-  const cols = ['player','team','opp','book','line','overOdds','underOdds','mean','ypgMethod','routeMethod','fair','pOver','side','bestEV','ftn','flag'];
+  const cols = ['player','team','opp','book','line','overOdds','underOdds','mean','ypgMethod','routeMethod','fairModel','fair','pOver','side','tier','bestEV','ftn','bigDisagreement'];
   const rows = slRows.map(pid => { const p = DATA.players[pid], x = slRes[pid]; if (!x) return null;
-    return [p.name, p.team, x.opp, x.book, x.line, x.oO, x.uO, x.mean, x.m1, x.m2, x.fair, x.pOver, x.side, x.bestEV, x.hasFTN, x.flag]; }).filter(Boolean);
+    return [p.name, p.team, x.opp, x.book, x.line, x.oO, x.uO, x.mean, x.m1, x.m2, x.fairModel, x.fair, x.pOver, x.side, x.tier, x.bestEV, x.hasFTN, x.flag]; }).filter(Boolean);
   downloadCSV(cols, rows, `slate-week${DATA.meta.week}`);
 }
 
@@ -1405,12 +1431,13 @@ const setLog = l => { store.set(K.log, l); renderLog(); };
 function logEntry(r, player, opp, week, book){
   const pSide = r.side ? (r.side === 'over' ? r.pOver : 1 - r.pOver) : null;
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`; Sync.dirtyLog.add(id);
-  return { id, date: new Date().toISOString().slice(0,10), player, opp, week, proj: r.mean, fair: r.fair, line: r.line, book,
+  return { id, date: new Date().toISOString().slice(0,10), player, opp, week, proj: r.mean, fair: r.fair, fairModel: r.fairModel, trust: r.trust, tier: r.tier, line: r.line, book,
     side: r.side, odds: r.side ? (r.side === 'over' ? r.oO : r.uO) : null, pSide, ev: r.side ? (r.side === 'over' ? r.evO : r.evU) : null,
     actual: '', overOdds: r.oO, underOdds: r.uO, m1: r.m1, m2: r.m2, tsF: r.tsF, volF: r.volF, covRaw: r.cov.raw, covF: r.cov.f, covMethod: r.cov.method,
     defF: r.defF, injF: r.injF, qbF: r.qbF, wxF: r.wxF, seasonW: r.I.set.ws, rw: r.rw };
 }
 function grade(e){
+  if (e.void) return { res:'V', u:0 };
   const a = parseFloat(e.actual); if (!Number.isFinite(a) || !e.side || e.line == null) return null;
   if (a === e.line) return { res:'P', u:0 };
   const won = e.side === 'over' ? a > e.line : a < e.line;
@@ -1423,23 +1450,29 @@ function renderLog(){
     return `<tr><td>${esc(e.date)}</td><td>${esc(e.player)}</td><td>${esc(e.opp)}</td><td>${esc(e.week)}</td>
       <td class="num">${f1(e.proj)}</td><td class="num">${e.fair != null ? f1(e.fair) : '—'}</td>
       <td class="num">${e.line != null ? e.line : '—'}${e.book ? `<br><span class="sub">${esc(e.book)}</span>` : ''}</td>
-      <td>${e.side ? esc(e.side) : '—'}</td><td class="num">${e.odds != null ? fmtOdds(e.odds) : '—'}</td><td class="num">${e.ev != null ? sgn(e.ev) + f1(e.ev) : '—'}</td>
+      <td>${e.side ? esc(e.side) : '—'}${e.tier && e.tier !== 'pass' ? ` <span class="tier ${esc(e.tier)}">${esc(e.tier.toUpperCase())}</span>` : ''}</td><td class="num">${e.odds != null ? fmtOdds(e.odds) : '—'}</td><td class="num">${e.ev != null ? sgn(e.ev) + f1(e.ev) : '—'}</td>
       <td class="num"><input type="number" step="1" data-i="${i}" class="actIn" value="${esc(e.actual ?? '')}"></td>
-      <td class="num ${g ? (g.res === 'W' ? 'ok' : g.res === 'L' ? 'bad' : '') : ''}">${g ? `${g.res} ${sgn(g.u)}${g.u.toFixed(2)}u` : (Number.isFinite(a) ? 'no bet' : '—')}</td>
-      <td><button type="button" class="small" data-del="${i}">✕</button></td></tr>`;
+      <td class="num ${g ? (g.res === 'W' ? 'ok' : g.res === 'L' ? 'bad' : '') : ''}">${g ? (g.res === 'V' ? '<span class="muted">Void (DNP)</span>' : `${g.res} ${sgn(g.u)}${g.u.toFixed(2)}u`) : (Number.isFinite(a) ? 'no bet' : '—')}</td>
+      <td style="white-space:nowrap"><button type="button" class="small" data-void="${i}" title="Player didn't play or left early and the bet was voided">${e.void ? 'Undo DNP' : 'DNP'}</button> <button type="button" class="small" data-del="${i}">✕</button></td></tr>`;
   }).join('') : `<tr><td colspan="13" class="sub">No saved projections yet.</td></tr>`;
-  const done = log.filter(e => Number.isFinite(parseFloat(e.actual)));
+  const done = log.filter(e => !e.void && Number.isFinite(parseFloat(e.actual)));
   if (!done.length){ $('logStats').innerHTML = `<span>Saved: <b>${log.length}</b></span><span class="sub">Enter actual yards to see accuracy stats.</span>`; return; }
   const errs = done.map(e => parseFloat(e.actual) - e.proj);
   const mae = errs.reduce((a,b) => a + Math.abs(b), 0) / errs.length, bias = errs.reduce((a,b) => a+b, 0) / errs.length;
   const fd = done.filter(e => e.fair != null && e.line != null && parseFloat(e.actual) !== e.line);
   const fh = fd.filter(e => (e.fair > e.line) === (parseFloat(e.actual) > e.line)).length;
-  const bets = done.map(grade).filter(Boolean), W = bets.filter(b => b.res === 'W').length, L = bets.filter(b => b.res === 'L').length, P = bets.filter(b => b.res === 'P').length;
-  const units = bets.reduce((a,b) => a + b.u, 0);
-  $('logStats').innerHTML = `<span>Graded: <b>${done.length}</b></span><span>Mean abs. error: <b>${f1(mae)} yds</b></span>
+  const bets = done.map(grade).filter(b => b && b.res !== 'V'), W = bets.filter(b => b.res === 'W').length, L = bets.filter(b => b.res === 'L').length, P = bets.filter(b => b.res === 'P').length;
+  const units = bets.reduce((a,b) => a + b.u, 0), nVoid = log.filter(e => e.void).length;
+  const tierRec = t => { const g = done.filter(e => e.tier === t).map(grade).filter(Boolean); if (!g.length) return '';
+    const w = g.filter(b => b.res === 'W').length, l = g.filter(b => b.res === 'L').length, u = g.reduce((a,b) => a + b.u, 0);
+    return `<span>${t === 'play' ? '<span class="tier play">PLAYS</span>' : '<span class="tier lean">LEANS</span>'} <b>${w}-${l}</b> · <b class="${u >= 0 ? 'ok' : 'bad'}">${sgn(u)}${u.toFixed(2)}u</b> · ROI <b>${sgn(u)}${(u/g.length*100).toFixed(1)}%</b></span>`; };
+  const ol = done.filter(e => e.line != null && parseFloat(e.actual) !== e.line), over = ol.filter(e => parseFloat(e.actual) > e.line).length;
+  $('logStats').innerHTML = `${tierRec('play')}${tierRec('lean')}
+    <span>Graded: <b>${done.length}</b>${nVoid ? ` <span class="sub">(${nVoid} void)</span>` : ''}</span><span>Mean abs. error: <b>${f1(mae)} yds</b></span>
     <span>Bias: <b class="${bias >= 0 ? 'ok' : 'bad'}">${sgn(bias)}${f1(bias)} yds</b> <span class="sub">(+ = model too low)</span></span>
     ${fd.length ? `<span>Fair line on right side: <b>${fh}/${fd.length} (${f1(fh/fd.length*100)}%)</b></span>` : ''}
-    ${bets.length ? `<span>Bets: <b>${W}-${L}${P ? '-' + P : ''}</b> · <b class="${units >= 0 ? 'ok' : 'bad'}">${sgn(units)}${units.toFixed(2)}u</b> · ROI <b>${sgn(units)}${(units/bets.length*100).toFixed(1)}%</b></span>` : ''}`;
+    ${bets.length ? `<span>All logged: <b>${W}-${L}${P ? '-' + P : ''}</b> · <b class="${units >= 0 ? 'ok' : 'bad'}">${sgn(units)}${units.toFixed(2)}u</b> · ROI <b>${sgn(units)}${(units/bets.length*100).toFixed(1)}%</b></span>` : ''}
+    ${ol.length ? `<span title="Should be near 50%. Far above means lines have been running low (a hot stretch); far below means running high.">Results over the book line: <b>${f1(over/ol.length*100)}%</b></span>` : ''}`;
 }
 function downloadCSV(cols, rows, name){
   const q = v => `"${String(v ?? '').replace(/"/g,'""')}"`, fmt = v => typeof v === 'number' ? +v.toFixed(4) : v;
@@ -1449,7 +1482,7 @@ function downloadCSV(cols, rows, name){
 }
 function exportLog(){
   const log = getLog(); if (!log.length) return;
-  const cols = ['date','player','opp','week','proj','m1','m2','fair','line','book','side','odds','pSide','ev','actual','overOdds','underOdds','tsF','volF','covRaw','covF','covMethod','defF','injF','qbF','wxF','seasonW','rw'];
+  const cols = ['date','player','opp','week','proj','m1','m2','fairModel','fair','trust','line','book','side','tier','odds','pSide','ev','actual','void','overOdds','underOdds','tsF','volF','covRaw','covF','covMethod','defF','injF','qbF','wxF','seasonW','rw'];
   downloadCSV(cols, log.map(e => cols.map(c => e[c])), 'receiving-yards-log');
 }
 
@@ -1459,7 +1492,7 @@ function exportLog(){
 const ATT_INPUTS = new Set(['attAvg','teamG','total','spread']), TS_INPUTS = new Set(['seasonTS','l4TS','gp','prevTS']);
 const OWN_INPUTS = new Set(['line','overOdds','underOdds','myBook']);
 const PLAYER_OVR = new Set(['ypg','l4ypg','adot','projTS']);
-const SETTINGS_INPUTS = new Set(['seasonW','rw','kMult','wLegacy','edgeThresh','precipPct','covSumMode']);
+const SETTINGS_INPUTS = new Set(['seasonW','rw','kMult','wLegacy','edgeThresh','precipPct','covSumMode','trust','evPlay','evLean']);
 const inSlate = el => !!el.closest('#viewSlate');
 const curPlayer = () => curId && DATA ? DATA.players[curId] : null;
 const curGame = () => { const p = curPlayer(); return p ? gameFor(p.team) : null; };
@@ -1546,6 +1579,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('click', e => {
   const t = e.target;
+  if (t.dataset.void !== undefined){ const log = getLog(), e = log[+t.dataset.void]; if (e){ e.void = !e.void; Sync.dirtyLog.add(e.id); } setLog(log); return; }
   if (t.dataset.del !== undefined){ const log = getLog(), gone = log.splice(+t.dataset.del, 1)[0]; if (gone) Sync.delLog.add(gone.id); setLog(log); return; }
   if (t.dataset.open){ showTab('single'); loadPlayer(t.dataset.open, true); try { window.scrollTo(0, 0); } catch(_){} return; }
   if (t.dataset.hide){ const pl_ = plistGet(); pl_.exc.push(t.dataset.hide); pl_.inc = pl_.inc.filter(x => x !== t.dataset.hide); plistSet(pl_); renderSlate(); sortSlate(); return; }

@@ -79,6 +79,24 @@ scripts/fit_split_reliability.py    (one-time fit; the workflow doesn't run it)
 .github/workflows/update-data.yml
 ```
 
+## Picks: model + book blend, PLAY / LEAN / PASS (Dec 2026 update)
+
+These changes are based on the Weeks 12–14 log. That log had 165 picks, about 55 a week, and went 52.1% and −1.4% ROI.
+
+| Change | What it does | Default |
+|---|---|---|
+| **Model vs. book blend** | Fair line used for picks = trust × model fair line + (1 − trust) × book line. P(Over) and EV use this. | 50 / 50 (best predictor of actual yards in the log) |
+| **PLAY / LEAN / PASS** | PLAY when EV ≥ Play cutoff; LEAN when ≥ Lean cutoff (info only); otherwise PASS. Slate highlights only Plays. | Play $7.5, Lean $2.5 per $100 (about 9 Plays a week in the log) |
+| **Fair-line fit** | The starting estimate for each historical game is this season's average blended with last season (same weights as the app). The fair line's discount (median 79–91% of mean) is real, not noise. | — |
+| **Returning-teammate trim** | Only for teammates with 10%+ target share who missed his team's **last** game; total trim capped at −10% | — |
+| **Route-method weight** | 50% → 25% (existing users are migrated once) | 25% |
+| **DNP / void** | "DNP" button on each log row: the bet counts as void and drops out of every stat | — |
+| **Disagreement warning** | Reworded to "Big disagreement with the book: double-check". In the log, big disagreements weren't worse picks. | 20% |
+
+The log now shows PLAY and LEAN records separately, plus **"Results over the book line."** That figure should sit near 50%; far above means lines have been running low (a hot stretch, like Weeks 12–14 at 60.6%).
+
+Caution: the defaults were chosen on the same 165 picks, so expect real results to be lower than the backtest. Re-check after 3–4 more weeks of logging.
+
 ## Small samples & last season
 
 - **Small samples lean on last season.** Season YPG = (games × this season + k × last season) ÷ (games + k). Target share works the same way.
@@ -130,10 +148,12 @@ scripts/fit_split_reliability.py    (one-time fit; the workflow doesn't run it)
 | Setting | Plain meaning | Default |
 |---|---|---|
 | Full season vs. recent games | How much the last 4 games count vs. the whole season | 60% season / 40% recent |
-| Mix of the two projection methods | Routes-based vs. per-game-based (routes-based needs total routes) | 50 / 50 |
+| Mix of the two projection methods | Routes-based vs. per-game-based (routes-based needs total routes) | 25 / 75 |
+| How much to trust the model vs. the book line | Mix used for the fair line, P(Over) and EV | 50 / 50 |
+| PLAY / LEAN cutoffs | Minimum EV ($ per $100) to call a pick a Play or a Lean | 7.5 / 2.5 |
 | How much to trust coverage splits | Recommended = what 2023–25 data supports | Recommended |
 | If you enter splits but no route counts | How much the splits count when the model can't size them | 25% |
-| Warn me when fair line and book differ by more than | Triggers the ⚠ "check your inputs" warning | 20% |
+| Ask me to double-check when the model and book disagree by more than | Triggers the ⚠ double-check note (not a reason to pass) | 20% |
 | Rain/snow penalty | Yards cut when "Heavy rain/snow" is checked | 5% |
 
 ## Weekly workflow
