@@ -73,23 +73,29 @@ def r(x, n=3):
 # --------------------------------------------------------------------------------------
 # Historical fits
 # --------------------------------------------------------------------------------------
-def fit_distribution(hist_ps):
-    """Ratio of actual yards to expected (prior-games mean), WR/TE, normalized so mean = 1.
-    Bucketed by expected yards and by player type (prior-games aDOT) -> #12."""
+def fit_distribution(hist_ps, pk):
+    """Ratio of actual yards to expected yards, WR/TE, normalized so mean = 1 -> fair line & P(Over).
+    Expected = this season's average so far blended with last season (same weights the app uses);
+    rookies / no last season need 4+ games. Bucketed by expected yards and player type (aDOT)."""
     d = (hist_ps.filter(pl.col("position").is_in(["WR", "TE"]) & (pl.col("season_type") == "REG"))
          .sort(["player_id", "season", "week"])
          .with_columns([pl.col("receiving_yards").fill_null(0).cast(pl.Float64).alias("y"),
                         pl.col("receiving_air_yards").fill_null(0).cast(pl.Float64).alias("ay"),
                         pl.col("targets").fill_null(0).cast(pl.Float64).alias("t")])
          .with_columns([
-             pl.col("y").cum_sum().shift(1).over(["player_id", "season"]).alias("cum"),
-             pl.col("y").cum_count().shift(1).over(["player_id", "season"]).alias("n"),
-             pl.col("ay").cum_sum().shift(1).over(["player_id", "season"]).alias("cay"),
-             pl.col("t").cum_sum().shift(1).over(["player_id", "season"]).alias("ct"),
-         ])
-         .filter(pl.col("n") >= 4)
-         .with_columns([(pl.col("cum") / pl.col("n")).alias("exp"),
-                        pl.when(pl.col("ct") >= 10).then(pl.col("cay") / pl.col("ct")).otherwise(None).alias("adot")])
+             pl.col("y").cum_sum().shift(1).over(["player_id", "season"]).fill_null(0).alias("cum"),
+             pl.col("y").cum_count().shift(1).over(["player_id", "season"]).fill_null(0).alias("n"),
+             pl.col("ay").cum_sum().shift(1).over(["player_id", "season"]).fill_null(0).alias("cay"),
+             pl.col("t").cum_sum().shift(1).over(["player_id", "season"]).fill_null(0).alias("ct"),
+         ]))
+    prev = (d.group_by(["player_id", "season"]).agg([pl.len().alias("pg"), pl.col("y").mean().alias("py"), pl.col("team").last().alias("pteam")])
+            .filter(pl.col("pg") >= 4).with_columns((pl.col("season") + 1).alias("season")))
+    d = (d.join(prev, on=["player_id", "season"], how="left")
+         .with_columns(pl.when(pl.col("team") != pl.col("pteam")).then(pk["ypg"]["moved"]).otherwise(pk["ypg"]["same"]).alias("k"))
+         .with_columns([
+             pl.when(pl.col("py").is_not_null()).then((pl.col("cum") + pl.col("k") * pl.col("py")) / (pl.col("n") + pl.col("k")))
+               .when(pl.col("n") >= 4).then(pl.col("cum") / pl.col("n")).otherwise(None).alias("exp"),
+             pl.when(pl.col("ct") >= 10).then(pl.col("cay") / pl.col("ct")).otherwise(None).alias("adot")])
          .filter(pl.col("exp") >= 20)
          .with_columns((pl.col("y") / pl.col("exp")).alias("ratio")))
 
@@ -461,6 +467,7 @@ def main():
         mine = set(grp.filter(pl.col("team") == p["team"])["week"].to_list())
         p["missed"] = sum(1 for w in tw if w not in mine) if mine else 0
         p["missedL4"] = sum(1 for w in tw[-4:] if w not in mine) if mine else 0
+        p["missedLast"] = bool(tw) and bool(mine) and tw[-1] not in mine
         players[pid] = p
 
     # ---- rostered WR/TEs with no games yet this season (IR all year, week 1, etc.): use last season
@@ -479,7 +486,7 @@ def main():
             tgn = teams[tm]["g"]
             players[pid] = {"name": x["full_name"], "pos": x["position"], "team": tm, "g": 0, "ypg": None, "l4ypg": None,
                             "ts": None, "l4ts": None, "tgtPg": None, "adot": pv["adot"], "tgt": 0, "teamDb": 0,
-                            "status": status.get(pid), "missed": tgn, "missedL4": min(4, tgn), "log": [], "prev": pv}
+                            "status": status.get(pid), "missed": tgn, "missedL4": min(4, tgn), "missedLast": tgn > 0, "log": [], "prev": pv}
             added += 1
         log(f"players with no {season} games added from last season: {added}")
     except Exception as e:
@@ -491,7 +498,8 @@ def main():
             pv = p.get("prev") or {}
             teams[p["team"]]["catchers"].append(
                 {"id": pid, "name": p["name"], "pos": p["pos"], "ts": p["ts"], "l4ts": p["l4ts"], "status": p["status"],
-                 "missed": p["missed"], "missedL4": p["missedL4"], "g": p["g"], "prevTs": pv.get("ts"), "moved": pv.get("moved", False)})
+                 "missed": p["missed"], "missedL4": p["missedL4"], "missedLast": p.get("missedLast", False),
+                 "g": p["g"], "prevTs": pv.get("ts"), "moved": pv.get("moved", False)})
     for t in teams.values():
         t["catchers"] = sorted(t.get("catchers", []), key=lambda c: -((c["ts"] if c["g"] else c["prevTs"]) or 0))[:14]
     log(f"players: {len(players)}")
@@ -515,8 +523,9 @@ def main():
     g = team_games(hist_ts, hist_sched)
     qb_prior = fit_qb_prior(hist_ps)
     hist_snaps = nfl.load_snap_counts(hist_seasons)
-    fits = {"dist": fit_distribution(hist_ps), "passAtt": fit_pass_attempts(g), "wind": fit_wind(g),
-            "qbPrior": qb_prior, "defWeight": fit_def_weight(hist_ts), "priorK": fit_prior_weight(hist_ps, hist_ts), "dbInj": fit_db_injuries(hist_snaps, hist_ts),
+    pk = fit_prior_weight(hist_ps, hist_ts)
+    fits = {"dist": fit_distribution(hist_ps, pk), "passAtt": fit_pass_attempts(g), "wind": fit_wind(g),
+            "qbPrior": qb_prior, "defWeight": fit_def_weight(hist_ts), "priorK": pk, "dbInj": fit_db_injuries(hist_snaps, hist_ts),
             "seasons": f"{FIT_START}-{season - 1}"}
     if os.path.exists(STATIC_FITS):   # coverage-split shrinkage (#3), fitted once by fit_split_reliability.py
         fits.update(json.load(open(STATIC_FITS)))
