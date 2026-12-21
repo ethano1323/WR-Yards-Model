@@ -19,7 +19,7 @@ A static web app (GitHub Pages) plus a free scheduled data job (GitHub Actions).
 ## Model
 
 ```
-Efficiency   = defense × DB injuries × QB × weather
+Efficiency   = defense × defense vs. position × DB injuries × QB × weather
 YPG method   = Baseline YPG (season/L4 blend) × TS factor × (proj. attempts ÷ avg) × coverage × efficiency
 Route method = Proj. dropbacks × route % × matchup YPRR × TS factor × efficiency          (#5)
                  route % = your total routes ÷ team dropbacks in his games (automated)
@@ -28,6 +28,7 @@ Mean         = (1 − w) × YPG method + w × route method     (w = 50% default;
 Coverage     = Σ rate × shrunk split YPRR ÷ overall YPRR                                      (#3)
                  shrunk split = (routes × split + k × overall) ÷ (routes + k)
 Defense      = 1 + carry-over × (opp Y/A allowed ÷ league Y/A − 1)    (carry-over fitted by games played)
+Def. vs pos. = 1 + 0.28 × (yards allowed to WRs or TEs vs. expected ÷ overall defense ratio − 1)   (only at 10+ defense games; capped ×0.80–×1.20)
 Fair line, P(Over) = historical outcome distribution by mean AND player type (aDOT)          (#1, #12)
 ```
 
@@ -61,6 +62,7 @@ How unusual a defense is (for the "Both" blend) always uses the stretched split,
 | Cover 0–6 splits | Cover 1 ≈ 609, Cover 2 ≈ 645, Cover 4 ≈ 489. Cover 0, 2-Man, 3 and 6 showed **no** detectable signal (treated as overall YPRR) | Same |
 | What that means in practice | A WR with 150 routes vs. man gets about 20% weight on his man split | Same |
 | Defense Y/A carry-over | 7% (3–5 games) → 20% (6–9) → 27% (10+) | nflverse 2018–25 |
+| Defense vs. WR/TE weight | 0% (under 10 games) → 28% (10+) | nflverse 2018–25, 6,105 WR/TE games |
 | Missing starting CB / S | Opponent Y/A ×1.012 per CB, ×1.003 per S (small) | 4,252 games, 2018–25 |
 | Fair line below mean | about 20% (<45 yds) · 12% (45–70) · 5–12% (70+, depending on player type) | 11,500 WR/TE games |
 | Spread vs. pass attempts | About 0 once the game total and team average are known | 3,486 team games |
@@ -78,6 +80,15 @@ scripts/build_data.py
 scripts/fit_split_reliability.py    (one-time fit; the workflow doesn't run it)
 .github/workflows/update-data.yml
 ```
+
+## Defense vs. WR/TE (Dec 20, 2026 update)
+
+This factor is automatic. The data job measures how many yards each defense has allowed to WRs and to TEs, **compared with what those same players usually get**. That way a defense that has faced several top TEs isn't labeled bad against TEs. It's then divided by the defense's overall pass Y/A ratio, so only the position-specific part is added on top of the existing defense factor.
+
+- **Raw yards allowed misleads:** DET allows 70.9 TE yds/game (league 53.2, +33%), but only +4% vs. what those TEs usually get.
+- **When it applies:** only once the defense has 10+ games. Before that, the 2018–25 test found no reliable signal.
+- **Weight:** 28% (re-fitted each run). Typical effect is about ±3% for WRs and ±5% for TEs, capped at ×0.80–×1.20.
+- **Where to see it:** the Single player "Game context" section has an auto field, "Opp. yards allowed to his position vs. expected", which you can override. The breakdown shows a "Defense vs. his position" row, and the log/CSV has a `posF` column.
 
 ## Picks: model + book blend, PLAY / LEAN / PASS (Dec 2026 update)
 
