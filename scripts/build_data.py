@@ -118,6 +118,77 @@ def fit_distribution(hist_ps, pk):
     return out
 
 
+POS_MIN_G = 10   # defense-vs-position only carries signal once a defense has ~10 games (2018-25 test)
+
+
+def player_expectation(ps, prev_ps=None, k=5.0):
+    """Each WR/TE game with the player's expected yards going in: season-to-date average blended with
+    last season (last season worth k games). Same idea as the app's stabilized baseline."""
+    d = (ps.filter(pl.col("position").is_in(["WR", "TE"]))
+         .select(["player_id", "season", "week", "opponent_team", "position",
+                  pl.col("receiving_yards").fill_null(0).cast(pl.Float64).alias("y")])
+         .sort(["player_id", "season", "week"])
+         .with_columns([pl.col("y").cum_sum().shift(1).over(["player_id", "season"]).fill_null(0).alias("cum"),
+                        pl.col("y").cum_count().shift(1).over(["player_id", "season"]).fill_null(0).alias("n")]))
+    src = d if prev_ps is None else pl.concat([d, player_expectation_base(prev_ps)], how="diagonal_relaxed")
+    prev = (src.group_by(["player_id", "season"]).agg([pl.len().alias("pg"), pl.col("y").mean().alias("py")])
+            .filter(pl.col("pg") >= 4).with_columns((pl.col("season") + 1).alias("season")))
+    return (d.join(prev, on=["player_id", "season"], how="left")
+            .with_columns(pl.when(pl.col("py").is_not_null()).then((pl.col("cum") + k * pl.col("py")) / (pl.col("n") + k))
+                          .when(pl.col("n") >= 3).then(pl.col("cum") / pl.col("n")).otherwise(None).alias("exp")))
+
+
+def player_expectation_base(ps):
+    return (ps.filter(pl.col("position").is_in(["WR", "TE"]))
+            .select(["player_id", "season", pl.col("receiving_yards").fill_null(0).cast(pl.Float64).alias("y")]))
+
+
+def fit_pos_def(hist_ps, hist_ts):
+    """Defense vs. WR/TE: does yards-allowed-vs-expectation to a position predict anything beyond the
+    defense's overall pass Y/A? Pooled slope on (position ratio / overall ratio - 1) once the defense
+    has POS_MIN_G+ games; 0 before that (no reliable signal in 2018-25)."""
+    ps = hist_ps.filter(pl.col("season_type") == "REG")
+    d = player_expectation(ps)
+    g = (d.filter(pl.col("exp").is_not_null()).group_by(["opponent_team", "season", "week", "position"])
+         .agg([pl.col("y").sum().alias("ay"), pl.col("exp").sum().alias("ae")])
+         .sort(["opponent_team", "season", "position", "week"])
+         .with_columns([pl.col("ay").cum_sum().shift(1).over(["opponent_team", "season", "position"]).alias("cay"),
+                        pl.col("ae").cum_sum().shift(1).over(["opponent_team", "season", "position"]).alias("cae"),
+                        pl.col("week").cum_count().shift(1).over(["opponent_team", "season", "position"]).alias("dn")])
+         .with_columns((pl.col("cay") / pl.col("cae")).alias("A")).select(["opponent_team", "season", "week", "position", "A", "dn"]))
+    ts = hist_ts.filter(pl.col("season_type") == "REG")
+    lg = ts.group_by("season").agg((pl.col("passing_yards").sum() / pl.col("attempts").sum()).alias("lg"))
+    o = (ts.join(lg, on="season").sort(["opponent_team", "season", "week"])
+         .with_columns([pl.col("passing_yards").cast(pl.Float64).cum_sum().shift(1).over(["opponent_team", "season"]).alias("cy"),
+                        pl.col("attempts").cast(pl.Float64).cum_sum().shift(1).over(["opponent_team", "season"]).alias("ca")])
+         .with_columns(((pl.col("cy") / pl.col("ca")) / pl.col("lg")).alias("X")).select(["opponent_team", "season", "week", "X"]))
+    m = (d.filter(pl.col("exp") >= 20).join(g, on=["opponent_team", "season", "week", "position"])
+         .join(o, on=["opponent_team", "season", "week"])
+         .filter((pl.col("dn") >= POS_MIN_G) & pl.col("A").is_finite() & pl.col("X").is_finite() & (pl.col("A") > 0) & (pl.col("A") < 5))
+         .with_columns([(pl.col("y") / pl.col("exp")).alias("r"), (pl.col("A") / pl.col("X")).alias("AX")]))
+    X = np.column_stack([np.ones(m.height), m["X"].to_numpy() - 1, m["AX"].to_numpy() - 1])
+    b = np.linalg.lstsq(X, m["r"].to_numpy(), rcond=None)[0]
+    w = float(min(0.5, max(0.0, b[2])))
+    log(f"defense vs position: weight {w:.3f} at {POS_MIN_G}+ games (n={m.height}), 0 before")
+    return [{"minG": 0, "maxG": POS_MIN_G - 1, "w": 0.0, "n": 0}, {"minG": POS_MIN_G, "maxG": 98, "w": r(w), "n": int(m.height)}]
+
+
+def pos_allowed(ps, prev_ps):
+    """Current season: yards each defense has allowed to WRs and TEs vs. what those players normally get."""
+    d = player_expectation(ps.filter(pl.col("season_type") == "REG"), prev_ps)
+    a = (d.filter(pl.col("exp").is_not_null()).group_by(["opponent_team", "position"])
+         .agg([pl.col("y").sum().alias("ay"), pl.col("exp").sum().alias("ae"), pl.col("week").n_unique().alias("g")]))
+    raw = (d.group_by(["opponent_team", "position", "week"]).agg(pl.col("y").sum().alias("ry"))
+           .group_by(["opponent_team", "position"]).agg(pl.col("ry").mean().alias("ypg")))
+    lgy = raw.group_by("position").agg(pl.col("ypg").mean().alias("lg"))
+    out = {}
+    for x in a.join(raw, on=["opponent_team", "position"]).join(lgy, on="position").iter_rows(named=True):
+        if x["ae"] and x["ae"] > 0:
+            out.setdefault(x["opponent_team"], {})[x["position"]] = {
+                "a": r(x["ay"] / x["ae"], 3), "g": int(x["g"]), "ypg": r(x["ypg"], 1), "lgYpg": r(x["lg"], 1)}
+    return out
+
+
 def fit_def_weight(hist_ts):
     """How much of a defense's season-to-date Y/A-allowed edge carries into the next game.
     Slope of next-game ratio on prior-games ratio (both vs league), by games of sample."""
@@ -428,6 +499,13 @@ def main():
     hist_ts = nfl.load_team_stats(hist_seasons)
     hist_sched = nfl.load_schedules(hist_seasons)
     prev_stats = season_aggregates(hist_ps, hist_ts, season - 1)
+    try:   # defense vs. WR/TE this season
+        pa_ = pos_allowed(ps, hist_ps.filter((pl.col("season") == season - 1) & (pl.col("season_type") == "REG")))
+        for tm, v in pa_.items():
+            teams.setdefault(tm, {})["posDef"] = v
+        log(f"defense vs position: {len(pa_)} defenses")
+    except Exception as e:
+        log("defense vs position skipped:", e)
 
     def prev_block(pid, team_now):
         x = prev_stats.get(pid)
@@ -525,7 +603,7 @@ def main():
     hist_snaps = nfl.load_snap_counts(hist_seasons)
     pk = fit_prior_weight(hist_ps, hist_ts)
     fits = {"dist": fit_distribution(hist_ps, pk), "passAtt": fit_pass_attempts(g), "wind": fit_wind(g),
-            "qbPrior": qb_prior, "defWeight": fit_def_weight(hist_ts), "priorK": pk, "dbInj": fit_db_injuries(hist_snaps, hist_ts),
+            "qbPrior": qb_prior, "defWeight": fit_def_weight(hist_ts), "posDefWeight": fit_pos_def(hist_ps, hist_ts), "priorK": pk, "dbInj": fit_db_injuries(hist_snaps, hist_ts),
             "seasons": f"{FIT_START}-{season - 1}"}
     if os.path.exists(STATIC_FITS):   # coverage-split shrinkage (#3), fitted once by fit_split_reliability.py
         fits.update(json.load(open(STATIC_FITS)))
